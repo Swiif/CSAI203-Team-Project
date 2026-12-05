@@ -1,4 +1,3 @@
-
 import { pool } from '../db';
 
 export interface QuestionOption {
@@ -62,6 +61,13 @@ export const QuestionModel = {
     const result = await pool.query(
       `SELECT q.*,
         COALESCE(
+          (SELECT json_agg(json_build_object('tag_id', t.tag_id, 'name', t.name))
+           FROM question_tags qt
+           JOIN tags t ON t.tag_id = qt.tag_id
+           WHERE qt.question_id = q.question_id),
+          '[]'
+        ) AS tags,
+        COALESCE(
           json_agg(
             json_build_object(
               'option_id', o.option_id,
@@ -124,6 +130,13 @@ export const QuestionModel = {
 
     const result = await pool.query(
       `SELECT q.*,
+        COALESCE(
+          (SELECT json_agg(json_build_object('tag_id', t.tag_id, 'name', t.name))
+           FROM question_tags qt
+           JOIN tags t ON t.tag_id = qt.tag_id
+           WHERE qt.question_id = q.question_id),
+          '[]'
+        ) AS tags,
         COALESCE(
           json_agg(
             json_build_object(
