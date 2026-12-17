@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Users{% endblock %}
+{% block content %}
+<h1>User management</h1>
+
+<form method="get" class="filters" role="search">
+  <label for="q" class="sr-only">Search</label>
+  <input id="q" name="q" value="{{ search }}" placeholder="Search name, username or email">
+  <label for="role-filter" class="sr-only">Role</label>
+  <select id="role-filter" name="role">
+    <option value="">All roles</option>
+    {% for r in roles %}<option value="{{ r }}" {% if r == role %}selected{% endif %}>{{ r|capitalize }}</option>{% endfor %}
+  </select>
+  <button type="submit" class="button button-secondary">Filter</button>
+</form>
+
+{% if users %}
+<table class="table">
+  <thead>
+    <tr><th>User</th><th>Role</th><th>Status</th><th>Actions</th></tr>
+  </thead>
+  <tbody>
+  {% for user in users %}
+    <tr>
+      <td data-label="User">
+        <strong>{{ user.display_name }}</strong><br>
+        <span class="muted">{{ user.username }}{% if user.email %} · {{ user.email }}{% endif %}</span>
+      </td>
+      <td data-label="Role">
+        {% if user.id == g.user.id %}
+          <span class="badge badge-{{ user.role }}">{{ user.role|capitalize }}</span> <span class="muted">(you)</span>
+        {% else %}
+        <form method="post" action="{{ url_for('admin.change_role', user_id=user.id) }}" class="inline-form">
+          <input type="hidden" name="q" value="{{ search }}"><input type="hidden" name="filter_role" value="{{ role }}">
+          <select name="role" aria-label="Role for {{ user.username }}">
+            {% for r in roles %}<option value="{{ r }}" {% if r == user.role %}selected{% endif %}>{{ r|capitalize }}</option>{% endfor %}
+          </select>
+          <button type="submit" class="button button-small">Save</button>
+        </form>
+        {% endif %}
+      </td>
+      <td data-label="Status">
+        {% if not user.is_active %}<span class="badge badge-off">Disabled</span>
+        {% elif user.is_locked(now) %}<span class="badge badge-warn">Locked until {{ user.locked_until.strftime('%H:%M UTC') }}</span>
+        {% else %}<span class="badge badge-on">Active</span>{% endif %}
+        {% if user.failed_login_attempts %}<br><span class="muted">{{ user.failed_login_attempts }} failed login(s)</span>{% endif %}
+      </td>
+      <td data-label="Actions" class="actions">
+        {% if user.id != g.user.id %}
+        <form method="post" action="{{ url_for('admin.set_active', user_id=user.id) }}" class="inline-form">
+          <input type="hidden" name="q" value="{{ search }}"><input type="hidden" name="filter_role" value="{{ role }}">
+          <input type="hidden" name="active" value="{{ '0' if user.is_active else '1' }}">
+          <button type="submit" class="button button-small {{ 'button-danger' if user.is_active else '' }}">{{ 'Disable' if user.is_active else 'Enable' }}</button>
+        </form>
+        {% endif %}
+        {% if user.is_locked(now) or user.failed_login_attempts %}
+        <form method="post" action="{{ url_for('admin.unlock', user_id=user.id) }}" class="inline-form">
+          <input type="hidden" name="q" value="{{ search }}"><input type="hidden" name="filter_role" value="{{ role }}">
+          <button type="submit" class="button button-small button-secondary">Unlock</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="empty">No users match this search.</p>
+{% endif %}
+{% endblock %}
