@@ -35,3 +35,17 @@ def test_demo_accounts_are_seeded_once(app):
         manager.seed_demo_data()
         usernames = [row["username"] for row in get_db().execute("SELECT username FROM users ORDER BY username")]
     assert usernames == ["admin", "instructor", "student"]
+
+
+def test_seeding_skips_a_demo_account_whose_email_is_taken(app):
+    """Start-up must not crash if a demo account's email already belongs to someone else."""
+    with app.app_context():
+        db = DatabaseManager.instance()
+        conn = db.get_connection()
+        conn.execute("DELETE FROM users WHERE username = 'admin'")
+        conn.execute("UPDATE users SET email = 'admin@quizapp.local' WHERE username = 'student'")
+        conn.commit()
+
+        db.seed_demo_data()
+
+        assert conn.execute("SELECT COUNT(*) FROM users WHERE username = 'admin'").fetchone()[0] == 0

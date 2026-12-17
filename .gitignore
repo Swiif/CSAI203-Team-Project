@@ -7,3 +7,9 @@
 venv/
 node_modules/
 .DS_Store
+
+# test & coverage output
+.coverage
+coverage.xml
+htmlcov/
+.pytest_cache/

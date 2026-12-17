@@ -1,32 +1,83 @@
-@"
-# CSAI203-Team-Project
+# QuizApp: Online Quiz & Auto-Grading System
 
-An educational quiz and assessment platform built with **Python Flask** using **Model-View-Controller (MVC)** architecture. Instructors can build question banks, create timed quizzes, and review grade distributions, while students take assessments and receive instant auto-graded feedback.
+CSAI 203 Introduction to Software Engineering, Fall 2026, Zewail City.
 
-## Team & Module Distribution
+A Flask web app where instructors build question banks and timed quizzes, students take quizzes and get auto-graded results, and admins manage accounts. The code follows **Model-View-Controller** and uses the Application Factory, Blueprint, Repository, Singleton and Strategy/Adapter patterns.
 
-| Team Member | GitHub Branch | Assigned Module | Key MVC Files |
+## Team
+
+| Member | ID | Modules | Bonus branch(es) |
 | :--- | :--- | :--- | :--- |
-| **Eyad** | `feature/eyad-auth-users` | User Authentication & App Setup | `src/controllers/auth_controller.py`, `src/models/user_model.py`, `src/app.py` |
-| **Salma** | `feature/salma-question-bank` | Question Bank & Quiz Creation | `src/controllers/question_controller.py`, `src/controllers/quiz_controller.py`, `src/models/question_model.py`, `src/models/quiz_model.py` |
-| **Nouran** | `feature/nouran-submissions` | Quiz Submissions | `src/controllers/submission_controller.py`, `src/models/submission_model.py` |
-| **Ahmed** | `feature/ahmed-grading` | Auto & Manual Grading | `src/controllers/submission_controller.py`, `src/models/submission_model.py` |
+| Eyad Elsayed (lead) | 202500169 | App setup, authentication, admin, CI | `bonus/app-factory-blueprints`, `bonus/repository-auth-admin`, `bonus/ci-coverage-docker` |
+| Salma Youssef | 202507819 | Question bank & tagging | `bonus/salma-question-repository` |
+| Ahmed Nafea | 202500650 | Quiz builder, scheduling, publishing | `bonus/ahmed-quiz-repository` |
+| Nouran Osama | 202509875 | Quiz taking, submission, grading | `bonus/nouran-grading-strategy` |
 
-## Project Architecture (MVC)
+## Project structure (MVC)
 
 ```text
 src/
-├── app.py                  # Flask application entry point & blueprint registration
-├── models/                 # Database initialization & SQLite data models
-│   ├── db.py
-│   ├── user_model.py
-│   ├── question_model.py
-│   ├── quiz_model.py
-│   └── submission_model.py
-├── controllers/            # Route handlers & business logic
-│   ├── auth_controller.py
-│   ├── question_controller.py
-│   ├── quiz_controller.py
-│   └── submission_controller.py
-├── views/                  # Desktop GUI frontend (gui_app.py)
-└── flask_app/              # Flask web views & auth routes
+├── app.py                      # entry point: app = create_app(FLASK_CONFIG)
+├── config.py                   # DevelopmentConfig / TestingConfig / ProductionConfig
+├── quizapp/
+│   ├── __init__.py             # Application Factory: create_app(config_name)
+│   ├── models/                 # MODEL: data and business rules
+│   │   ├── database.py         #   DatabaseManager (Singleton) + schema setup
+│   │   ├── schema/*.sql        #   one schema file per module
+│   │   ├── entities/           #   domain objects (User, ...)
+│   │   ├── repositories/       #   Repository layer: the only place with SQL
+│   │   └── services/           #   business rules (AuthService, UserAdminService, ...)
+│   ├── controllers/            # CONTROLLER: one Blueprint package per domain
+│   │   ├── decorators.py       #   login_required / role_required
+│   │   ├── auth/  admin/  questions/  quizzes/  submissions/
+│   └── views/                  # VIEW: Jinja templates and static files
+│       ├── templates/
+│       └── static/
+└── desktop_client/gui_app.py   # optional Tkinter client for the JSON API
+tests/                          # pytest unit + app.test_client() integration tests
+deployment/                     # SQL scripts from earlier phases
+docs/                           # SRS, design and phase reports
+```
+
+## Run it locally (Windows PowerShell)
+
+```powershell
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements-dev.txt
+.venv\Scripts\python src\app.py
+```
+
+Open http://127.0.0.1:5050. Demo accounts (development only): `admin`, `instructor`, `student`, all with password `pass123`.
+
+Settings come from environment variables; see `.env.example`. `FLASK_CONFIG` picks the configuration (`development`, `testing`, `production`).
+
+## Run it with Docker
+
+```powershell
+docker build -t quizapp .
+docker run -p 5050:5050 -e SECRET_KEY=change-me -e SEED_DEMO_DATA=true quizapp
+```
+
+## Tests and coverage
+
+```powershell
+.venv\Scripts\python -m pytest
+.venv\Scripts\python -m pytest --cov=quizapp.controllers --cov=quizapp.models.repositories --cov-report=term-missing
+```
+
+Every test builds its own app with `create_app("testing")` and a throw-away SQLite file, so tests never touch the development database. GitHub Actions (`.github/workflows/ci.yml`) runs the tests with coverage and builds and smoke-tests the Docker image on every push and pull request.
+
+## Design patterns (bonus)
+
+| Pattern | Where |
+| :--- | :--- |
+| Application Factory | `src/quizapp/__init__.py` (`create_app`), `src/config.py` |
+| Blueprints | `src/quizapp/controllers/<domain>/` |
+| Repository | `src/quizapp/models/repositories/` |
+| Singleton | `DatabaseManager` in `src/quizapp/models/database.py` |
+| Strategy | grading policies (Nouran's branch) |
+| Adapter | CSV question import (Salma's branch) |
+
+## Documents
+
+All phase documents are in [`docs/`](docs/): SRS, design document, Phase 4 report and the traceability report.
