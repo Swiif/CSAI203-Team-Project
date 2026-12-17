@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<section class="card card-narrow">
+  <h1>Sign in</h1>
+  {% if error %}<p class="alert alert-error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" class="form">
+    <label for="identifier">Username or email</label>
+    <input id="identifier" name="identifier" value="{{ identifier }}" autocomplete="username" required autofocus>
+
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+
+    <button type="submit" class="button">Sign in</button>
+  </form>
+  <p class="muted">No account yet? <a href="{{ url_for('auth.register') }}">Create one</a>.</p>
+  {% if config.SEED_DEMO_DATA %}
+  <p class="hint">Demo accounts: <code>admin</code>, <code>instructor</code>, <code>student</code> (password <code>pass123</code>).</p>
+  {% endif %}
+</section>
+{% endblock %}

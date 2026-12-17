@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Create account{% endblock %}
+{% block content %}
+<section class="card card-narrow">
+  <h1>Create an account</h1>
+  <form method="post" class="form">
+    <label for="full_name">Full name</label>
+    <input id="full_name" name="full_name" value="{{ form.get('full_name', '') }}" autocomplete="name" required>
+
+    <label for="username">Username</label>
+    <input id="username" name="username" value="{{ form.get('username', '') }}" autocomplete="username" required>
+
+    <label for="email">Email</label>
+    <input id="email" name="email" type="email" value="{{ form.get('email', '') }}" autocomplete="email">
+
+    <label for="role">I am a</label>
+    <select id="role" name="role">
+      <option value="student" {% if form.get('role') != 'instructor' %}selected{% endif %}>Student</option>
+      <option value="instructor" {% if form.get('role') == 'instructor' %}selected{% endif %}>Instructor</option>
+    </select>
+
+    <label for="password">Password <span class="muted">(at least 6 characters)</span></label>
+    <input id="password" name="password" type="password" autocomplete="new-password" required>
+
+    <label for="confirm_password">Confirm password</label>
+    <input id="confirm_password" name="confirm_password" type="password" autocomplete="new-password" required>
+
+    <button type="submit" class="button">Create account</button>
+  </form>
+  <p class="muted">Already registered? <a href="{{ url_for('auth.login') }}">Sign in</a>.</p>
+</section>
+{% endblock %}

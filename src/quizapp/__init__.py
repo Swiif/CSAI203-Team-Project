@@ -7,7 +7,7 @@ as they need, each with its own configuration and its own database.
 import os
 import tempfile
 
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, render_template, request
 
 from config import DEV_SECRET_KEY, config_by_name
 from quizapp.models.database import DatabaseManager
@@ -42,6 +42,7 @@ def create_app(config_name: str = "development", overrides: dict | None = None) 
     DatabaseManager.instance().init_app(app)
     _register_blueprints(app)
     _register_error_handlers(app)
+    _register_template_helpers(app)
     return app
 
 
@@ -52,18 +53,32 @@ def _check_production_settings(app: Flask) -> None:
 
 def _register_blueprints(app: Flask) -> None:
     """Each domain of the system is its own Blueprint sub-package."""
+    from quizapp.controllers.admin import bp as admin_bp
     from quizapp.controllers.auth import bp as auth_bp
     from quizapp.controllers.questions import bp as questions_bp
     from quizapp.controllers.quizzes import bp as quizzes_bp
     from quizapp.controllers.submissions import bp as submissions_bp
 
-    for blueprint in (auth_bp, questions_bp, quizzes_bp, submissions_bp):
+    for blueprint in (auth_bp, admin_bp, questions_bp, quizzes_bp, submissions_bp):
         app.register_blueprint(blueprint)
 
 
 def _register_error_handlers(app: Flask) -> None:
+    @app.errorhandler(403)
+    def forbidden(_error):
+        if request.path.startswith("/api/"):
+            return jsonify({"message": "You do not have permission to do that."}), 403
+        return render_template("errors/403.html"), 403
+
     @app.errorhandler(404)
     def not_found(_error):
         if request.path.startswith("/api/"):
             return jsonify({"message": "Not found."}), 404
-        return "Page not found.", 404
+        return render_template("errors/404.html"), 404
+
+
+def _register_template_helpers(app: Flask) -> None:
+    @app.context_processor
+    def helpers():
+        # Lets the nav bar show a link only once the Blueprint that serves it exists.
+        return {"has_endpoint": lambda name: name in app.view_functions}

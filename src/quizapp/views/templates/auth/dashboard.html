@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<h1>Hello, {{ g.user.full_name or g.user.username }}</h1>
+<p class="muted">Signed in as <span class="badge badge-{{ g.user.role }}">{{ g.user.role|capitalize }}</span></p>
+
+<div class="cards">
+  {% if g.user.role == 'admin' %}
+  <a class="card card-link" href="{{ url_for('admin.users') }}">
+    <h2>Manage users</h2>
+    <p>Search accounts, change roles, disable accounts and unlock locked ones.</p>
+  </a>
+  {% endif %}
+
+  {% if g.user.role in ('instructor', 'admin') %}
+    {% if has_endpoint('questions.bank') %}
+    <a class="card card-link" href="{{ url_for('questions.bank') }}">
+      <h2>Question bank</h2>
+      <p>Write, tag, search and import questions.</p>
+    </a>
+    {% endif %}
+    {% if has_endpoint('quizzes.list') %}
+    <a class="card card-link" href="{{ url_for('quizzes.list') }}">
+      <h2>Quizzes</h2>
+      <p>Build, schedule and publish quizzes.</p>
+    </a>
+    {% endif %}
+  {% endif %}
+
+  {% if g.user.role == 'student' and has_endpoint('submissions.my_quizzes') %}
+  <a class="card card-link" href="{{ url_for('submissions.my_quizzes') }}">
+    <h2>My quizzes</h2>
+    <p>Take published quizzes and see your results.</p>
+  </a>
+  {% endif %}
+
+  <a class="card card-link" href="{{ url_for('auth.profile') }}">
+    <h2>Profile</h2>
+    <p>See your account details and change your password.</p>
+  </a>
+</div>
+{% endblock %}
