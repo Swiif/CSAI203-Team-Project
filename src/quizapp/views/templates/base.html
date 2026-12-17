@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}QuizApp{% endblock %} · QuizApp</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('auth.index') }}">QuizApp</a>
+    {% if g.user %}
+    <nav class="nav" aria-label="Main">
+      <a href="{{ url_for('auth.dashboard') }}">Dashboard</a>
+      {% if g.user.role in ('instructor', 'admin') and has_endpoint('questions.bank') %}
+        <a href="{{ url_for('questions.bank') }}">Question Bank</a>
+      {% endif %}
+      {% if g.user.role in ('instructor', 'admin') and has_endpoint('quizzes.list') %}
+        <a href="{{ url_for('quizzes.list') }}">Quizzes</a>
+      {% endif %}
+      {% if g.user.role == 'student' and has_endpoint('submissions.my_quizzes') %}
+        <a href="{{ url_for('submissions.my_quizzes') }}">My Quizzes</a>
+      {% endif %}
+      {% if g.user.role == 'admin' %}
+        <a href="{{ url_for('admin.users') }}">Users</a>
+      {% endif %}
+      <a href="{{ url_for('auth.profile') }}">Profile</a>
+      <form method="post" action="{{ url_for('auth.logout') }}" class="inline">
+        <button type="submit" class="link-button">Sign out</button>
+      </form>
+    </nav>
+    {% endif %}
+  </header>
+
+  <main class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}
+        <p class="alert alert-{{ category }}" role="status">{{ message }}</p>
+      {% endfor %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>
