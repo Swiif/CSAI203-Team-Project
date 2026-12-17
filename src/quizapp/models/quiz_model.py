@@ -1,4 +1,4 @@
-from models.db import get_db
+from quizapp.models.database import get_db
 
 
 def recalculate_quiz_points(db, quiz_id: int) -> int:

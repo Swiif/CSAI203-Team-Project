@@ -1,6 +1,6 @@
 import uuid
 from werkzeug.security import check_password_hash, generate_password_hash
-from models.db import get_db
+from quizapp.models.database import get_db
 
 
 def get_user_by_token(token: str):

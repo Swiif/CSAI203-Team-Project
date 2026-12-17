@@ -1,16 +1,16 @@
 from datetime import datetime
-from flask import Blueprint, g, jsonify, request
-from controllers.auth_controller import auth_required
-from models.db import get_db
+from flask import g, jsonify, request
+from quizapp.controllers.decorators import auth_required
+from quizapp.models.database import get_db
 
-quiz_bp = Blueprint("quizzes", __name__)
+from quizapp.controllers.quizzes import bp
 
 
 def _cols(db, table):
     return {row["name"] for row in db.execute(f"PRAGMA table_info({table})").fetchall()}
 
 
-@quiz_bp.get("/api/quizzes")
+@bp.get("/api/quizzes")
 @auth_required
 def list_quizzes():
     db = get_db()
@@ -41,7 +41,7 @@ def list_quizzes():
     return jsonify({"quizzes": quizzes}), 200
 
 
-@quiz_bp.post("/api/quizzes")
+@bp.post("/api/quizzes")
 @auth_required
 def create_quiz():
     data = request.get_json(silent=True) or {}
@@ -74,7 +74,7 @@ def create_quiz():
     return jsonify({"id": cur.lastrowid, "title": title, "status": "draft"}), 201
 
 
-@quiz_bp.post("/api/quizzes/<int:quiz_id>/questions")
+@bp.post("/api/quizzes/<int:quiz_id>/questions")
 @auth_required
 def attach_question(quiz_id):
     data = request.get_json(silent=True) or {}
@@ -114,7 +114,7 @@ def attach_question(quiz_id):
     return jsonify({"message": f"Question #{question_id} attached to Quiz #{quiz_id}."}), 201
 
 
-@quiz_bp.patch("/api/quizzes/<int:quiz_id>/schedule")
+@bp.patch("/api/quizzes/<int:quiz_id>/schedule")
 @auth_required
 def schedule_quiz(quiz_id):
     data = request.get_json(silent=True) or {}
@@ -138,7 +138,7 @@ def schedule_quiz(quiz_id):
     return jsonify({"message": f"Quiz #{quiz_id} schedule updated."}), 200
 
 
-@quiz_bp.patch("/api/quizzes/<int:quiz_id>/publish")
+@bp.patch("/api/quizzes/<int:quiz_id>/publish")
 @auth_required
 def publish_quiz(quiz_id):
     db = get_db()
@@ -162,7 +162,7 @@ def publish_quiz(quiz_id):
     return jsonify({"message": f"Quiz #{quiz_id} is now published!"}), 200
 
 
-@quiz_bp.delete("/api/quizzes/<int:quiz_id>")
+@bp.delete("/api/quizzes/<int:quiz_id>")
 @auth_required
 def delete_quiz(quiz_id):
     db = get_db()
