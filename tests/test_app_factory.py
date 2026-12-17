@@ -40,11 +40,11 @@ def test_two_apps_do_not_share_state(tmp_path):
     first = create_app("testing", {"DATABASE_PATH": str(tmp_path / "one.db")}).test_client()
     second = create_app("testing", {"DATABASE_PATH": str(tmp_path / "two.db")}).test_client()
 
-    created = first.post("/api/auth/register", json={"username": "only-in-first", "password": "pw"})
+    created = first.post("/api/auth/register", json={"username": "only-in-first", "password": "secret1"})
     assert created.status_code == 201
 
-    assert first.post("/api/auth/login", json={"username": "only-in-first", "password": "pw"}).status_code == 200
-    assert second.post("/api/auth/login", json={"username": "only-in-first", "password": "pw"}).status_code == 401
+    assert first.post("/api/auth/login", json={"username": "only-in-first", "password": "secret1"}).status_code == 200
+    assert second.post("/api/auth/login", json={"username": "only-in-first", "password": "secret1"}).status_code == 401
 
 
 def test_every_domain_has_its_own_blueprint(app):
