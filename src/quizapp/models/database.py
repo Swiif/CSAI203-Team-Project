@@ -95,16 +95,25 @@ class DatabaseManager:
             existing = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
             for column, definition in columns.items():
                 if column not in existing:
-                    conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+                    try:
+                        conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+                    except sqlite3.OperationalError as error:
+                        # Another worker process added it a moment ago.
+                        if "duplicate column" not in str(error):
+                            raise
 
     def seed_demo_data(self) -> None:
-        """Create any missing demo account (admin, instructor, student)."""
+        """Create any missing demo account (admin, instructor, student).
+
+        INSERT OR IGNORE keeps start-up safe when several server workers seed the
+        same new database at once, or when a demo email is already taken.
+        """
         conn = self.get_connection()
         for username, role, full_name, email in DEMO_ACCOUNTS:
             if conn.execute("SELECT 1 FROM users WHERE username = ?", (username,)).fetchone():
                 continue
             conn.execute(
-                "INSERT INTO users (username, password_hash, role, full_name, email) VALUES (?, ?, ?, ?, ?)",
+                "INSERT OR IGNORE INTO users (username, password_hash, role, full_name, email) VALUES (?, ?, ?, ?, ?)",
                 (username, hash_password(DEMO_PASSWORD), role, full_name, email),
             )
         conn.commit()

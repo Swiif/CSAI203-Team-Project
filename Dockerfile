@@ -17,5 +17,6 @@ VOLUME ["/app/data"]
 
 EXPOSE 5050
 
+# --preload builds the app (and sets up the database) once, before the workers start.
 # SECRET_KEY must be passed at run time:  docker run -e SECRET_KEY=... -p 5050:5050 quizapp
-CMD ["sh", "-c", "gunicorn --chdir src --bind 0.0.0.0:${PORT} --workers 2 app:app"]
+CMD ["sh", "-c", "gunicorn --chdir src --preload --bind 0.0.0.0:${PORT} --workers 2 app:app"]
