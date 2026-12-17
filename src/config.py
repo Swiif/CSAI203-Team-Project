@@ -26,6 +26,16 @@ class Config:
     DEBUG = False
     TESTING = False
 
+    SESSION_COOKIE_HTTPONLY = True
+    SESSION_COOKIE_SAMESITE = "Lax"
+
+    # FR25 account lockout: this many wrong passwords in a row locks the account
+    MAX_FAILED_LOGINS = 5
+    LOCKOUT_MINUTES = 15
+
+    # Werkzeug's default (scrypt) is deliberately slow to resist brute force.
+    PASSWORD_HASH_METHOD = "scrypt"
+
 
 class DevelopmentConfig(Config):
     DEBUG = True
@@ -34,6 +44,8 @@ class DevelopmentConfig(Config):
 class TestingConfig(Config):
     TESTING = True
     SECRET_KEY = "testing-secret-key"
+    # Faster hashing keeps the test suite quick; never use this outside tests.
+    PASSWORD_HASH_METHOD = "pbkdf2:sha256:1000"
     # None means: create_app() makes a fresh temporary SQLite file for this app,
     # so tests never touch the development database.
     DATABASE_PATH = None

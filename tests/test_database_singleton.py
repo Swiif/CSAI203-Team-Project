@@ -34,4 +34,4 @@ def test_demo_accounts_are_seeded_once(app):
     with app.app_context():
         manager.seed_demo_data()
         usernames = [row["username"] for row in get_db().execute("SELECT username FROM users ORDER BY username")]
-    assert usernames == ["instructor", "student"]
+    assert usernames == ["admin", "instructor", "student"]

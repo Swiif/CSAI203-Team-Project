@@ -19,6 +19,27 @@ from werkzeug.security import generate_password_hash
 SCHEMA_DIR = Path(__file__).resolve().parent / "schema"
 DEMO_PASSWORD = "pass123"
 
+# Columns added after a table was first released. CREATE TABLE IF NOT EXISTS
+# does not touch an existing table, so older local databases get them here.
+# Format: {table: {column: "SQL type and default"}}
+COLUMN_MIGRATIONS = {
+    "users": {
+        "email": "TEXT",
+        "full_name": "TEXT NOT NULL DEFAULT ''",
+        "is_active": "INTEGER NOT NULL DEFAULT 1",
+        "failed_login_attempts": "INTEGER NOT NULL DEFAULT 0",
+        "locked_until": "TEXT",
+        "created_at": "TEXT",
+    },
+}
+
+DEMO_ACCOUNTS = (
+    # username, role, full name, email
+    ("admin", "admin", "System Admin", "admin@quizapp.local"),
+    ("instructor", "instructor", "Demo Instructor", "instructor@quizapp.local"),
+    ("student", "student", "Demo Student", "student@quizapp.local"),
+)
+
 
 class DatabaseManager:
     """Singleton that owns SQLite connections and schema setup."""
@@ -65,19 +86,33 @@ class DatabaseManager:
         conn = self.get_connection()
         for sql_file in sorted(SCHEMA_DIR.glob("*.sql")):
             conn.executescript(sql_file.read_text(encoding="utf-8"))
+        self._add_missing_columns(conn)
         conn.commit()
 
+    @staticmethod
+    def _add_missing_columns(conn: sqlite3.Connection) -> None:
+        for table, columns in COLUMN_MIGRATIONS.items():
+            existing = {row["name"] for row in conn.execute(f"PRAGMA table_info({table})")}
+            for column, definition in columns.items():
+                if column not in existing:
+                    conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+
     def seed_demo_data(self) -> None:
-        """Create the demo accounts once, on an empty users table."""
+        """Create any missing demo account (admin, instructor, student)."""
         conn = self.get_connection()
-        if conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]:
-            return
-        for username, role in (("instructor", "instructor"), ("student", "student")):
+        for username, role, full_name, email in DEMO_ACCOUNTS:
+            if conn.execute("SELECT 1 FROM users WHERE username = ?", (username,)).fetchone():
+                continue
             conn.execute(
-                "INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)",
-                (username, generate_password_hash(DEMO_PASSWORD), role),
+                "INSERT INTO users (username, password_hash, role, full_name, email) VALUES (?, ?, ?, ?, ?)",
+                (username, hash_password(DEMO_PASSWORD), role, full_name, email),
             )
         conn.commit()
+
+
+def hash_password(password: str) -> str:
+    """Hash with the method set in the app config (slow scrypt, fast in tests)."""
+    return generate_password_hash(password, method=current_app.config["PASSWORD_HASH_METHOD"])
 
 
 # Small helpers kept for the modules that still use plain functions.
