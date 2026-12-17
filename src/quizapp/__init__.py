@@ -53,13 +53,14 @@ def _check_production_settings(app: Flask) -> None:
 
 def _register_blueprints(app: Flask) -> None:
     """Each domain of the system is its own Blueprint sub-package."""
+    from quizapp.controllers.access import bp as access_bp
     from quizapp.controllers.admin import bp as admin_bp
     from quizapp.controllers.auth import bp as auth_bp
     from quizapp.controllers.questions import bp as questions_bp
     from quizapp.controllers.quizzes import bp as quizzes_bp
     from quizapp.controllers.submissions import bp as submissions_bp
 
-    for blueprint in (auth_bp, admin_bp, questions_bp, quizzes_bp, submissions_bp):
+    for blueprint in (auth_bp, admin_bp, questions_bp, quizzes_bp, submissions_bp, access_bp):
         app.register_blueprint(blueprint)
 
 

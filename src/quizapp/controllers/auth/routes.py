@@ -6,7 +6,7 @@ JSON response. All rules live in AuthService; all SQL lives in UserRepository.
 from flask import flash, g, jsonify, redirect, render_template, request, session, url_for
 
 from quizapp.controllers.auth import bp
-from quizapp.controllers.decorators import load_current_user, login_required
+from quizapp.controllers.decorators import load_current_user, login_required, safe_next_url
 from quizapp.models.services.auth_service import AuthService, LoginResult
 from quizapp.models.services.errors import ServiceError
 
@@ -34,7 +34,7 @@ def login():
             session.clear()
             session["user_id"] = result.user.id
             flash(f"Welcome back, {result.user.display_name}!", "success")
-            return redirect(_safe_next(request.args.get("next")) or _home_for(result.user.role))
+            return redirect(safe_next_url(request.args.get("next")) or _home_for(result.user.role))
         error = _login_error_message(result)
 
     return render_template("auth/login.html", error=error, identifier=identifier)
@@ -159,13 +159,6 @@ def _login_error_message(result: LoginResult) -> str:
 
 def _home_for(role: str) -> str:
     return url_for("admin.users") if role == "admin" else url_for("auth.dashboard")
-
-
-def _safe_next(target: str | None) -> str | None:
-    """Only follow ?next= links that stay on this site."""
-    if target and target.startswith("/") and not target.startswith("//"):
-        return target
-    return None
 
 
 def _public_user(user) -> dict:
