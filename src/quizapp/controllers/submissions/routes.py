@@ -1,18 +1,18 @@
 import json
 from datetime import datetime
-from flask import Blueprint, g, jsonify, request
-from controllers.auth_controller import auth_required
-from models.db import get_db
+from flask import g, jsonify, request
+from quizapp.controllers.decorators import auth_required
+from quizapp.models.database import get_db
 
-submission_bp = Blueprint("submissions", __name__)
+from quizapp.controllers.submissions import bp
 
 
 def _cols(db, table):
     return {row["name"] for row in db.execute(f"PRAGMA table_info({table})").fetchall()}
 
 
-@submission_bp.post("/api/quizzes/<int:quiz_id>/attempts")
-@submission_bp.post("/api/attempts")
+@bp.post("/api/quizzes/<int:quiz_id>/attempts")
+@bp.post("/api/attempts")
 @auth_required
 def start_attempt(quiz_id=None):
     data = request.get_json(silent=True) or {}
@@ -73,7 +73,7 @@ def start_attempt(quiz_id=None):
     }), 201
 
 
-@submission_bp.post("/api/attempts/<int:attempt_id>/submit")
+@bp.post("/api/attempts/<int:attempt_id>/submit")
 @auth_required
 def submit_attempt(attempt_id):
     data = request.get_json(silent=True) or {}

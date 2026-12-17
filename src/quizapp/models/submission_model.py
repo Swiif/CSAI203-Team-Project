@@ -1,5 +1,5 @@
 import json
-from models.db import get_db, now_utc, parse_iso
+from quizapp.models.database import get_db, now_utc, parse_iso
 
 
 def start_attempt(quiz_id: int, student_id: int):

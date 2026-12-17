@@ -1,9 +1,9 @@
 import sqlite3
-from flask import Blueprint, jsonify, request
-from controllers.auth_controller import auth_required
-from models.db import get_db
+from flask import jsonify, request
+from quizapp.controllers.decorators import auth_required
+from quizapp.models.database import get_db
 
-question_bp = Blueprint("questions", __name__)
+from quizapp.controllers.questions import bp
 
 
 def _ensure_tag_column(db):
@@ -14,7 +14,7 @@ def _ensure_tag_column(db):
         pass
 
 
-@question_bp.get("/api/tags")
+@bp.get("/api/tags")
 @auth_required
 def list_tags():
     db = get_db()
@@ -22,7 +22,7 @@ def list_tags():
     return jsonify({"tags": [dict(r) for r in rows]}), 200
 
 
-@question_bp.post("/api/tags")
+@bp.post("/api/tags")
 @auth_required
 def create_tag():
     data = request.get_json(silent=True) or {}
@@ -38,7 +38,7 @@ def create_tag():
     return jsonify({"id": cur.lastrowid, "name": name}), 201
 
 
-@question_bp.get("/api/questions")
+@bp.get("/api/questions")
 @auth_required
 def list_questions():
     db = get_db()
@@ -49,7 +49,7 @@ def list_questions():
     return jsonify({"questions": [dict(r) for r in rows]}), 200
 
 
-@question_bp.post("/api/questions")
+@bp.post("/api/questions")
 @auth_required
 def create_question():
     data = request.get_json(silent=True) or {}

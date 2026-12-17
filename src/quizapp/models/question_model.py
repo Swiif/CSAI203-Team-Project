@@ -1,6 +1,6 @@
 import json
 import sqlite3
-from models.db import get_db, now_utc
+from quizapp.models.database import get_db, now_utc
 
 
 def create_question(prompt: str, q_type: str, options: list, correct_answer: str, points: int, tag_ids: list):
