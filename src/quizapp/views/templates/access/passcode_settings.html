@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Quiz passcode{% endblock %}
+{% block content %}
+<section class="card card-narrow">
+  <h1>Quiz passcode</h1>
+  <p class="muted">{{ quiz.title }}</p>
+  <p>
+    Status:
+    {% if has_passcode %}<span class="badge badge-warn">Passcode required</span>
+    {% else %}<span class="badge badge-on">Open, no passcode</span>{% endif %}
+  </p>
+
+  <form method="post" class="form">
+    <label for="passcode">{{ 'New passcode' if has_passcode else 'Passcode' }}</label>
+    <input id="passcode" name="passcode" type="text" autocomplete="off" maxlength="32">
+    <p class="muted">4-32 characters. Students must type it before they can start the quiz. Save an empty field to remove the passcode.</p>
+    <button type="submit" class="button">Save passcode</button>
+  </form>
+
+  {% if has_passcode %}
+  <form method="post" class="inline-form">
+    <input type="hidden" name="passcode" value="">
+    <button type="submit" class="button button-secondary">Remove passcode</button>
+  </form>
+  {% endif %}
+
+  {% if has_endpoint('quizzes.list') %}
+  <p><a href="{{ url_for('quizzes.list') }}">Back to quizzes</a></p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Enter passcode{% endblock %}
+{% block content %}
+<section class="card card-narrow">
+  <h1>Enter quiz passcode</h1>
+  <p class="muted"><strong>{{ quiz.title }}</strong> is protected. Ask your instructor for the passcode.</p>
+  {% if error %}<div class="alert alert-error" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" class="form">
+    <label for="passcode">Passcode</label>
+    <input id="passcode" name="passcode" type="password" autocomplete="off" required autofocus>
+    <button type="submit" class="button">Start quiz</button>
+  </form>
+</section>
+{% endblock %}

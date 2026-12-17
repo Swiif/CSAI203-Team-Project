@@ -33,6 +33,13 @@ def is_api_request() -> bool:
     return request.path.startswith("/api/")
 
 
+def safe_next_url(target: str | None) -> str | None:
+    """Only follow ?next= links that stay on this site."""
+    if target and target.startswith("/") and not target.startswith("//"):
+        return target
+    return None
+
+
 def login_required(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
