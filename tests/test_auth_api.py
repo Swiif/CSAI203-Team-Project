@@ -34,12 +34,19 @@ def test_disabled_account_api_login_is_forbidden_and_token_stops_working(client,
     assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {token}"}).status_code == 401
 
 
-def test_existing_module_routes_accept_a_token_or_a_web_session(client, login):
+def test_login_required_accepts_a_token_or_a_web_session(app, client, login):
+    from quizapp.controllers.decorators import login_required
+
+    @app.get("/api/members-only")
+    @login_required
+    def members_only():
+        return {"ok": True}
+
     token = client.post("/api/auth/login", json={"username": "instructor", "password": "pass123"}).get_json()["token"]
-    assert client.get("/api/tags", headers={"Authorization": f"Bearer {token}"}).status_code == 200
+    assert client.get("/api/members-only", headers={"Authorization": f"Bearer {token}"}).status_code == 200
 
     login("instructor")
-    assert client.get("/api/tags").status_code == 200
+    assert client.get("/api/members-only").status_code == 200
 
 
 def test_api_403_for_wrong_role_is_json(app, client):
