@@ -1,4 +1,4 @@
-from flask import abort, flash, jsonify, redirect, render_template, request, url_for
+from flask import abort, flash, redirect, render_template, request, url_for
 
 from quizapp.controllers.decorators import role_required
 from quizapp.controllers.questions import bp
@@ -113,49 +113,3 @@ def add_tag():
     else:
         flash("Tag created.", "success")
     return redirect(request.referrer or url_for("questions.bank"))
-
-
-# ---- JSON API ----------------------------------------------------------------
-@bp.get("/api/tags")
-@role_required(*INSTRUCTOR)
-def api_list_tags():
-    return jsonify({"tags": qm.list_tags()}), 200
-
-
-@bp.post("/api/tags")
-@role_required(*INSTRUCTOR)
-def api_create_tag():
-    data = request.get_json(silent=True) or {}
-    name = (data.get("name") or "").strip()
-    if not name:
-        return jsonify({"message": "Tag name is required"}), 400
-    tag = qm.create_tag(name)
-    if tag is None:
-        return jsonify({"message": f"Tag '{name}' already exists!"}), 409
-    return jsonify(tag), 201
-
-
-@bp.get("/api/questions")
-@role_required(*INSTRUCTOR)
-def api_list_questions():
-    return jsonify({"questions": qm.list_questions()}), 200
-
-
-@bp.post("/api/questions")
-@role_required(*INSTRUCTOR)
-def api_create_question():
-    data = request.get_json(silent=True) or {}
-    prompt = (data.get("prompt") or "").strip()
-    q_type = (data.get("q_type") or "mcq").strip()
-    options = [str(o).strip() for o in (data.get("options") or [])]
-    correct_answer = str(data.get("correct_answer") or "").strip()
-    points = data.get("points", 5)
-
-    error = qm.validate_question(prompt, q_type, options, correct_answer, points)
-    if error:
-        return jsonify({"message": error}), 400
-    if qm.prompt_exists(prompt):
-        return jsonify({"message": f"Duplicate blocked: '{prompt}' already exists in the Question Bank!"}), 409
-
-    tag_ids = [t for t in (data.get("tag_ids") or []) if isinstance(t, int)]
-    return jsonify(qm.create_question(prompt, q_type, options, correct_answer, int(points), tag_ids)), 201

@@ -156,3 +156,22 @@ def test_attach_tag_and_filter_the_bank_by_it(app, client, login):
 def test_students_cannot_create_tags(client, login):
     login("student")
     assert client.post("/questions/tags", data={"name": "Hack"}).status_code == 403
+    
+
+# ---- old bugs that must stay fixed ----------------------------------------------
+def test_unknown_question_type_is_refused(app, client, login):
+    login("instructor")
+    resp = add_question(client, prompt="Write an essay", q_type="essay", options="", answer="Anything")
+    assert resp.status_code == 200
+    assert question_id(app, "Write an essay") is None
+
+
+def test_create_saves_options_and_date(app, client, login):
+    login("instructor")
+    assert add_question(client).status_code == 302
+    with app.app_context():
+        row = get_db().execute(
+            "SELECT options_json, created_at FROM questions WHERE prompt = ?", (PROMPT,)
+        ).fetchone()
+    assert "Model View Controller" in row["options_json"]
+    assert row["created_at"]
