@@ -1,0 +1,54 @@
+﻿{% extends "base.html" %}
+{% block title %}Question Bank{% endblock %}
+{% block content %}
+<h1>Question Bank</h1>
+<p><a class="button" href="{{ url_for('questions.new_question') }}">New question</a></p>
+
+<form method="get" class="filters">
+  <input type="search" name="q" value="{{ search }}" placeholder="Search by keyword" aria-label="Search">
+  <select name="type" aria-label="Type">
+    <option value="">All types</option>
+    <option value="mcq" {% if q_type == 'mcq' %}selected{% endif %}>Multiple choice</option>
+    <option value="true_false" {% if q_type == 'true_false' %}selected{% endif %}>True / False</option>
+  </select>
+  <select name="tag" aria-label="Tag">
+    <option value="">All tags</option>
+    {% for t in tags %}
+      <option value="{{ t.id }}" {% if tag_id|string == t.id|string %}selected{% endif %}>{{ t.name }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit" class="button">Filter</button>
+</form>
+
+<form method="post" action="{{ url_for('questions.add_tag') }}" class="filters">
+  <input type="text" name="name" placeholder="New tag name" aria-label="New tag name">
+  <button type="submit" class="button">Add tag</button>
+</form>
+
+{% if questions %}
+<div style="overflow-x:auto">
+<table class="table">
+  <thead><tr><th>Question</th><th>Type</th><th>Points</th><th>Tags</th><th>Actions</th></tr></thead>
+  <tbody>
+  {% for q in questions %}
+    <tr>
+      <td>{{ q.prompt }}</td>
+      <td>{{ 'Multiple choice' if q.q_type == 'mcq' else 'True / False' }}</td>
+      <td>{{ q.points }}</td>
+      <td>{% for t in q.tags %}<span class="badge">{{ t.name }}</span> {% endfor %}</td>
+      <td>
+        <a href="{{ url_for('questions.edit_question', question_id=q.id) }}">Edit</a>
+        <form method="post" action="{{ url_for('questions.delete_question', question_id=q.id) }}" class="inline"
+              onsubmit="return confirm('Delete this question?');">
+          <button type="submit" class="link-button">Delete</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p>No questions found.</p>
+{% endif %}
+{% endblock %}
