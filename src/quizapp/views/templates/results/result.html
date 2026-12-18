@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Result{% endblock %}
+{% block content %}
+<h1>{{ result.title }}</h1>
+<div class="card">
+  <p><strong>Score:</strong> {{ result.score }} / {{ result.max_score }}</p>
+  <p><strong>Percentage:</strong> {{ result.percentage }}%</p>
+  <p><strong>Time taken:</strong> {{ result.time_taken or '-' }}</p>
+  <p><strong>Submitted at:</strong> {{ result.submitted_at[:16].replace('T', ' ') if result.submitted_at else '' }}</p>
+  {% if result.is_late %}
+    <p><span class="badge">Late</span></p>
+  {% endif %}
+</div>
+<p><a href="{{ url_for('results.gradebook') }}">Back to gradebook</a></p>
+{% endblock %}
