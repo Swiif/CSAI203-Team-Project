@@ -57,10 +57,11 @@ def _register_blueprints(app: Flask) -> None:
     from quizapp.controllers.admin import bp as admin_bp
     from quizapp.controllers.auth import bp as auth_bp
     from quizapp.controllers.questions import bp as questions_bp
+    from quizapp.controllers.results import bp as results_bp
     from quizapp.controllers.quizzes import bp as quizzes_bp
     from quizapp.controllers.submissions import bp as submissions_bp
 
-    for blueprint in (auth_bp, admin_bp, questions_bp, quizzes_bp, submissions_bp, access_bp):
+    for blueprint in (auth_bp, admin_bp, questions_bp, results_bp, quizzes_bp, submissions_bp, access_bp):
         app.register_blueprint(blueprint)
 
 

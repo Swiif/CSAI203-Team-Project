@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Gradebook{% endblock %}
+{% block content %}
+<h1>Gradebook</h1>
+{% if attempts %}
+<div style="overflow-x:auto">
+<table class="table">
+  <thead><tr><th>Quiz</th><th>Date</th><th>Score</th><th>Percentage</th><th></th></tr></thead>
+  <tbody>
+  {% for a in attempts %}
+    <tr>
+      <td>{{ a.title }}</td>
+      <td>{{ a.submitted_at[:16].replace('T', ' ') if a.submitted_at else '' }}</td>
+      <td>{{ a.score }} / {{ a.max_score }}</td>
+      <td>{{ a.percentage }}%</td>
+      <td>
+        {% if has_endpoint('results.view') %}
+          <a href="{{ url_for('results.view', attempt_id=a.attempt_id) }}">View result</a>
+        {% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p>You have not taken any quizzes yet.</p>
+{% endif %}
+{% endblock %}
