@@ -1,6 +1,7 @@
+import json
 import sqlite3
 from flask import jsonify, request
-from quizapp.controllers.decorators import auth_required
+from quizapp.controllers.decorators import auth_required, role_required
 from quizapp.models.database import get_db
 
 from quizapp.controllers.questions import bp
@@ -50,14 +51,23 @@ def list_questions():
 
 
 @bp.post("/api/questions")
-@auth_required
+@role_required("instructor", "admin")
 def create_question():
     data = request.get_json(silent=True) or {}
     prompt = (data.get("prompt") or "").strip()
     tag = (data.get("tag") or "general").strip()
     q_type = (data.get("q_type") or "mcq").strip()
     correct_answer = str(data.get("correct_answer") or "").strip()
-    points = int(data.get("points") or 5)
+    options = data.get("options") or []
+
+    try:
+        points = int(data.get("points", 5))
+    except (TypeError, ValueError):
+        return jsonify({"message": "Points must be a whole number"}), 400
+    if points <= 0:
+        return jsonify({"message": "Points must be greater than 0"}), 400
+    if q_type not in ("mcq", "true_false"):
+        return jsonify({"message": "Question type must be mcq or true_false"}), 400
 
     if not prompt or not correct_answer:
         return jsonify({"message": "Question prompt and answer are required"}), 400
@@ -74,8 +84,9 @@ def create_question():
         return jsonify({"message": f"Duplicate blocked: '{prompt}' already exists in the Question Bank!"}), 409
 
     cur = db.execute(
-        "INSERT INTO questions (tag, prompt, q_type, correct_answer, points) VALUES (?, ?, ?, ?, ?)",
-        (tag, prompt, q_type, correct_answer, points),
+        "INSERT INTO questions (tag, prompt, q_type, options_json, correct_answer, points, created_at) "
+        "VALUES (?, ?, ?, ?, ?, ?, datetime('now'))",
+        (tag, prompt, q_type, json.dumps(options), correct_answer, points),
     )
     db.commit()
     return jsonify({
