@@ -39,7 +39,10 @@
         <a class="button button-small" href="{{ url_for('quizzes.edit', quiz_id=quiz.id) }}">Edit</a>
         <a class="button button-small button-secondary" href="{{ url_for('access.passcode_settings', quiz_id=quiz.id) }}">Passcode</a>
         <a class="button button-small button-secondary" href="{{ url_for('quizzes.summary', quiz_id=quiz.id) }}">Summary ({{ quiz.submission_count }})</a>
-      </td>
+      <form method="post" action="{{ url_for('quizzes.duplicate_quiz', quiz_id=quiz.id) }}" style="display:inline;">
+              <button type="submit" class="button button-small button-secondary">Duplicate</button>
+            </form>
+          </td>
     </tr>
   {% endfor %}
   </tbody>

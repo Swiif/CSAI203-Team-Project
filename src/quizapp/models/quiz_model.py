@@ -302,3 +302,41 @@ def export_rows(user: dict, quiz_id: int) -> list[list]:
             "Yes" if r["is_late"] else "No",
         ])
     return rows
+
+
+def duplicate_quiz(user: dict, quiz_id: int) -> int:
+    """Duplicate a quiz and its questions as a new draft owned by user."""
+    original = get_manageable_quiz(user, quiz_id)
+    new_title = f"Copy of {original['title']}"[:MAX_TITLE]
+
+    db = get_db()
+    try:
+        cursor = db.execute(
+            """INSERT INTO quizzes
+               (title, description, duration_minutes, show_feedback,
+                instructor_id, is_published, start_time, end_time)
+               VALUES (?, ?, ?, ?, ?, 0, NULL, NULL)""",
+            (
+                new_title,
+                original["description"],
+                original["duration_minutes"],
+                original["show_feedback"],
+                user["id"],
+            ),
+        )
+        new_quiz_id = cursor.lastrowid
+
+        db.execute(
+            """INSERT INTO quiz_questions (quiz_id, question_id, points)
+               SELECT ?, question_id, points
+               FROM quiz_questions
+               WHERE quiz_id = ?""",
+            (new_quiz_id, quiz_id),
+        )
+
+        recalculate_quiz_points(db, new_quiz_id)
+        db.commit()
+        return new_quiz_id
+    except Exception:
+        db.rollback()
+        raise
