@@ -9,9 +9,8 @@ jobs:
     name: Tests and coverage
     runs-on: ubuntu-latest
     env:
-      # Minimum coverage (%) of controllers + repositories. Raise to 80 once every
-      # module branch (questions, quizzes, submissions) is merged with its tests.
-      COVERAGE_FAIL_UNDER: "0"
+      # Minimum coverage (%) of controllers + repositories. The build fails below it.
+      COVERAGE_FAIL_UNDER: "80"
     steps:
       - uses: actions/checkout@v4
 
