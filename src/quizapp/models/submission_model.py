@@ -1,10 +1,10 @@
-"""All SQL and business rules of the submissions module (FR11-FR15).
+"""All SQL and business rules of the submissions module (FR11-FR15, FR24).
 
 Controllers call these functions and never touch the database.
 
 Tables used (agreed team schema): quizzes, questions, quiz_questions (read
-only) and attempts (mine). Times are stored as ISO-8601 text; the server clock
-(now_utc) alone decides deadlines, never the browser.
+only), attempts (mine), and quiz_grading (FR24). Times are stored as ISO-8601
+text; the server clock (now_utc) alone decides deadlines, never the browser.
 """
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ from quizapp.models.database import get_db, now_utc
 SUBMIT_GRACE_SECONDS = 10
 
 TRUE_FALSE_OPTIONS = ["True", "False"]
+VALID_POLICIES = ("standard", "negative")
 
 
 # --------------------------------------------------------------------------- #
@@ -67,6 +68,10 @@ class InvalidAnswer(SubmissionError):
 
 class InvalidMarks(SubmissionError):
     status_code = 400
+
+
+class PolicyLocked(SubmissionError):
+    status_code = 409
 
 
 # --------------------------------------------------------------------------- #
@@ -140,6 +145,42 @@ def _get_quiz(quiz_id: int) -> dict[str, Any] | None:
         (quiz_id,),
     ).fetchone()
     return dict(row) if row else None
+
+
+def get_quiz_policy(quiz_id: int) -> str:
+    """Return the quiz grading policy ('standard' or 'negative'). Default: 'standard'."""
+    row = get_db().execute(
+        "SELECT policy FROM quiz_grading WHERE quiz_id = ?",
+        (quiz_id,),
+    ).fetchone()
+    return str(row["policy"]) if row else "standard"
+
+
+def has_submitted_attempts(quiz_id: int) -> bool:
+    """True if at least one student has already submitted this quiz."""
+    row = get_db().execute(
+        "SELECT 1 FROM attempts WHERE quiz_id = ? AND is_submitted = 1 LIMIT 1",
+        (quiz_id,),
+    ).fetchone()
+    return row is not None
+
+
+def set_quiz_policy(quiz_id: int, policy: str) -> str:
+    """Save the grading policy for a quiz unless a student has already submitted."""
+    if _get_quiz(quiz_id) is None:
+        raise QuizNotFound("Quiz not found.")
+    if policy not in VALID_POLICIES:
+        raise SubmissionError("Invalid grading policy. Choose 'standard' or 'negative'.")
+    if has_submitted_attempts(quiz_id):
+        raise PolicyLocked("Cannot change grading policy after a student has submitted.")
+    db = get_db()
+    with db:
+        db.execute(
+            """INSERT INTO quiz_grading (quiz_id, policy) VALUES (?, ?)
+               ON CONFLICT(quiz_id) DO UPDATE SET policy = excluded.policy""",
+            (quiz_id, policy),
+        )
+    return policy
 
 
 def _get_attempt(attempt_id: int) -> dict[str, Any] | None:
@@ -302,6 +343,7 @@ def get_exam(attempt_id: int, student_id: int) -> dict[str, Any]:
     return {
         "attempt": attempt,
         "quiz": quiz,
+        "policy": get_quiz_policy(quiz["id"]),
         "questions": public_questions,
         "saved_answers": _load_json_object(attempt["answers_json"]),
         "remaining_seconds": remaining,
@@ -342,7 +384,7 @@ def save_answer(attempt_id: int, student_id: int, question_id: object, answer: o
 
 
 # --------------------------------------------------------------------------- #
-# FR12 / FR13 / FR15: submit and grade in ONE transaction
+# FR12 / FR13 / FR15 / FR24: submit and grade in ONE transaction
 # --------------------------------------------------------------------------- #
 def submit_attempt(
     attempt_id: int,
@@ -363,7 +405,8 @@ def submit_attempt(
         **_clean_answers(_load_json_object(attempt["answers_json"]), valid_ids),
         **_clean_answers(answers, valid_ids),  # the student's latest draft wins
     }
-    result = grading.grade_submission(questions, final_answers)
+    policy = get_quiz_policy(quiz["id"])
+    result = grading.grade_submission(questions, final_answers, policy=policy)
 
     now = _now()
     late = _is_late(now, compute_deadline(attempt["started_at"], quiz["duration_minutes"], quiz["end_time"]))
@@ -416,11 +459,13 @@ def get_attempt_for_grading(attempt_id: int) -> dict[str, Any]:
     if row is None:
         raise AttemptNotFound("Attempt not found.")
     attempt = dict(row)
+    policy = get_quiz_policy(attempt["quiz_id"])
     answers = _load_json_object(attempt["answers_json"])
     marks = _load_json_object(attempt["marks_json"])
     items = []
     for question in _load_questions(attempt["quiz_id"]):
         key = str(question["id"])
+        points = float(question["points"])
         items.append(
             {
                 "id": question["id"],
@@ -428,11 +473,13 @@ def get_attempt_for_grading(attempt_id: int) -> dict[str, Any]:
                 "student_answer": answers.get(key),
                 "correct_answer": question["correct_answer"],
                 "points": question["points"],
+                "min_mark": round(-0.25 * points, 2) if policy == "negative" else 0,
                 "mark": marks.get(key, 0),
             }
         )
     return {
         "attempt": attempt,
+        "policy": policy,
         "student_name": attempt["student_name"] or attempt["student_username"],
         "quiz_title": attempt["quiz_title"],
         "submitted_display": _display(attempt["submitted_at"]),
@@ -448,9 +495,12 @@ def adjust_marks(attempt_id: int, raw_marks: Mapping[str, object]) -> float:
     if not attempt["is_submitted"]:
         raise InvalidMarks("This attempt has not been submitted yet.")
 
+    policy = get_quiz_policy(attempt["quiz_id"])
     points = {str(q["id"]): float(q["points"]) for q in _load_questions(attempt["quiz_id"])}
     try:
-        new_marks = grading.validate_marks(raw_marks, points, _load_json_object(attempt["marks_json"]))
+        new_marks = grading.validate_marks(
+            raw_marks, points, _load_json_object(attempt["marks_json"]), policy=policy
+        )
     except grading.InvalidMarkError as exc:
         raise InvalidMarks(str(exc)) from None
 
