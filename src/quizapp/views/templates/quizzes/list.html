@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Quizzes{% endblock %}
+{% block content %}
+<h1>Quizzes</h1>
+
+<form method="get" class="filters" role="search">
+  <label for="status" class="sr-only">Show</label>
+  <select id="status" name="status">
+    {% for value, label in (('all', 'All'), ('draft', 'Draft'), ('published', 'Published')) %}
+    <option value="{{ value }}" {% if value == status %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit" class="button button-secondary">Filter</button>
+  <a class="button" href="{{ url_for('quizzes.new') }}">New quiz</a>
+</form>
+
+{% if quizzes %}
+<table class="table">
+  <thead>
+    <tr><th>Quiz</th><th>Status</th><th>Questions</th><th>Schedule</th><th>Actions</th></tr>
+  </thead>
+  <tbody>
+  {% for quiz in quizzes %}
+    <tr>
+      <td data-label="Quiz">
+        <strong>{{ quiz.title }}</strong><br>
+        <span class="muted">{{ quiz.total_points }} points{% if quiz.duration_minutes %} · {{ quiz.duration_minutes }} min{% endif %}</span>
+      </td>
+      <td data-label="Status">
+        {% if quiz.is_published %}<span class="badge badge-on">Published</span>
+        {% else %}<span class="badge badge-off">Draft</span>{% endif %}
+      </td>
+      <td data-label="Questions">{{ quiz.question_count }}</td>
+      <td data-label="Schedule">
+        {% if quiz.start_time and quiz.end_time %}{{ quiz.start_time.replace('T', ' ') }}<br>to {{ quiz.end_time.replace('T', ' ') }} UTC
+        {% else %}<span class="muted">Not scheduled</span>{% endif %}
+      </td>
+      <td data-label="Actions" class="actions">
+        <a class="button button-small" href="{{ url_for('quizzes.edit', quiz_id=quiz.id) }}">Edit</a>
+        <a class="button button-small button-secondary" href="{{ url_for('access.passcode_settings', quiz_id=quiz.id) }}">Passcode</a>
+        <a class="button button-small button-secondary" href="{{ url_for('quizzes.summary', quiz_id=quiz.id) }}">Summary ({{ quiz.submission_count }})</a>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p class="empty">
+  {% if status == 'all' %}You have no quizzes yet.{% else %}No {{ status }} quizzes.{% endif %}
+  <br><a href="{{ url_for('quizzes.new') }}">Create your first quiz</a>
+</p>
+{% endif %}
+{% endblock %}

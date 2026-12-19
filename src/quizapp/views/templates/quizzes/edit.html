@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}{{ quiz.title }}{% endblock %}
+{% block content %}
+<h1>{{ quiz.title }}</h1>
+<p>
+  {% if quiz.is_published %}<span class="badge badge-on">Published</span>{% else %}<span class="badge badge-off">Draft</span>{% endif %}
+  <span class="muted">{{ quiz.total_points }} points · {{ submissions }} submission(s)</span>
+</p>
+<p>
+  <a href="{{ url_for('quizzes.list') }}">All quizzes</a> ·
+  <a href="{{ url_for('access.passcode_settings', quiz_id=quiz.id) }}">Passcode</a> ·
+  <a href="{{ url_for('quizzes.summary', quiz_id=quiz.id) }}">Class summary</a>
+</p>
+
+<section class="card">
+  <h2>Details</h2>
+  <form method="post" class="form">
+    <label for="title">Title</label>
+    <input id="title" name="title" value="{{ quiz.title }}" maxlength="200" required>
+
+    <label for="description">Description (optional)</label>
+    <input id="description" name="description" value="{{ quiz.description or '' }}" maxlength="2000">
+
+    <label for="duration_minutes">Duration in minutes</label>
+    <input id="duration_minutes" name="duration_minutes" type="number" min="1" max="1440" value="{{ quiz.duration_minutes or '' }}" required>
+
+    <label><input type="checkbox" name="show_feedback" value="1" style="width:auto" {% if quiz.show_feedback %}checked{% endif %}>
+      Show students the correct answers after they submit</label>
+
+    <button type="submit" class="button">Save details</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Questions</h2>
+  {% if not can_edit_questions %}
+  <p class="alert alert-info">
+    {% if quiz.is_published %}Unpublish the quiz to change its questions.
+    {% else %}This quiz already has attempts, so its questions can no longer change.{% endif %}
+  </p>
+  {% endif %}
+  {% if bank %}
+  <form method="post" action="{{ url_for('quizzes.save_questions', quiz_id=quiz.id) }}">
+    <fieldset {% if not can_edit_questions %}disabled{% endif %} style="border:0;padding:0;margin:0">
+    <table class="table">
+      <thead><tr><th>Use</th><th>Question</th><th>Type</th><th>Points</th></tr></thead>
+      <tbody>
+      {% for q in bank %}
+        <tr>
+          <td data-label="Use"><input type="checkbox" name="question_ids" value="{{ q.id }}" style="width:auto" aria-label="Use question {{ q.id }}" {% if q.quiz_points is not none %}checked{% endif %}></td>
+          <td data-label="Question">{{ q.prompt }}</td>
+          <td data-label="Type">{{ 'Multiple choice' if q.q_type == 'mcq' else 'True / False' }}</td>
+          <td data-label="Points"><input type="number" name="points_{{ q.id }}" min="1" max="1000" style="width:6rem" aria-label="Points for question {{ q.id }}" value="{{ q.quiz_points if q.quiz_points is not none else q.default_points }}"></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <button type="submit" class="button">Save questions</button>
+    </fieldset>
+  </form>
+  {% else %}
+  <p class="empty">The question bank is empty.
+    {% if has_endpoint('questions.bank') %}<br><a href="{{ url_for('questions.bank') }}">Add questions to the bank</a>{% endif %}</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Schedule</h2>
+  <p class="muted">Times are in UTC.</p>
+  <form method="post" action="{{ url_for('quizzes.save_schedule', quiz_id=quiz.id) }}" class="form">
+    <label for="start_time">Opens</label>
+    <input id="start_time" name="start_time" type="datetime-local" value="{{ quiz.start_time or '' }}" required>
+    <label for="end_time">Closes</label>
+    <input id="end_time" name="end_time" type="datetime-local" value="{{ quiz.end_time or '' }}" required>
+    <button type="submit" class="button">Save schedule</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Publish</h2>
+  <p class="muted">Publishing needs at least one question and a valid schedule.</p>
+  <form method="post" action="{{ url_for('quizzes.set_published', quiz_id=quiz.id) }}" class="inline-form">
+    <input type="hidden" name="publish" value="{{ '0' if quiz.is_published else '1' }}">
+    <button type="submit" class="button">{{ 'Unpublish' if quiz.is_published else 'Publish' }}</button>
+  </form>
+  <form method="post" action="{{ url_for('quizzes.delete', quiz_id=quiz.id) }}" class="inline-form"
+        onsubmit="return confirm('Delete this quiz? This cannot be undone.');">
+    <button type="submit" class="button button-danger" {% if not can_delete %}disabled title="Quizzes with attempts cannot be deleted"{% endif %}>Delete quiz</button>
+  </form>
+</section>
+{% endblock %}
