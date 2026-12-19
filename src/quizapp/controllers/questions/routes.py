@@ -1,8 +1,9 @@
-from flask import abort, flash, redirect, render_template, request, url_for
+from flask import Response, abort, flash, redirect, render_template, request, url_for
 
 from quizapp.controllers.decorators import role_required
 from quizapp.controllers.questions import bp
 from quizapp.models import question_model as qm
+from quizapp.models.adapters.csv_question_exporter import CsvQuestionExporter
 from quizapp.models.services.question_import_service import QuestionImportService
 INSTRUCTOR = ("instructor", "admin")
 
@@ -21,6 +22,24 @@ def bank():
         search=search,
         q_type=q_type,
         tag_id=tag_id,
+    )
+
+
+@bp.get("/questions/export.csv")
+@role_required(*INSTRUCTOR)
+def export_questions():
+    """FR24: download the questions of the current filter in the import format."""
+    search = request.args.get("q", "").strip()
+    q_type = request.args.get("type", "")
+    tag_id = request.args.get("tag", "")
+    questions = qm.list_questions(search, q_type, tag_id)
+    if not questions:
+        flash("There are no questions to export.", "info")
+        return redirect(url_for("questions.bank", q=search, type=q_type, tag=tag_id))
+    return Response(
+        "\ufeff" + CsvQuestionExporter().write(questions),  # BOM so Excel shows Arabic text correctly
+        mimetype="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="question-bank.csv"'},
     )
 
 

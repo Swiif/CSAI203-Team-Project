@@ -28,6 +28,7 @@
 <form method="post" action="{{ url_for('questions.import_questions') }}" enctype="multipart/form-data" class="filters">
   <input type="file" name="file" accept=".csv" aria-label="CSV file">
   <button type="submit" class="button">Import CSV</button>
+  <a class="button button-secondary" href="{{ url_for('questions.export_questions', q=search, type=q_type, tag=tag_id) }}">Export CSV</a>
 </form>
 <p><small>CSV columns: prompt, type (mcq or true_false), options (separated by |), answer, points.</small></p>
 
