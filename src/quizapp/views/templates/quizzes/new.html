@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}New quiz{% endblock %}
+{% block content %}
+<section class="card card-narrow">
+  <h1>New quiz</h1>
+  <p class="muted">The quiz is saved as a draft. You add questions and a schedule on the next page.</p>
+  <form method="post" class="form">
+    <label for="title">Title</label>
+    <input id="title" name="title" value="{{ values.title }}" maxlength="200" required>
+
+    <label for="description">Description (optional)</label>
+    <input id="description" name="description" value="{{ values.description }}" maxlength="2000">
+
+    <label for="duration_minutes">Duration in minutes</label>
+    <input id="duration_minutes" name="duration_minutes" type="number" min="1" max="1440" value="{{ values.duration_text }}" required>
+
+    <label><input type="checkbox" name="show_feedback" value="1" style="width:auto" {% if values.show_feedback %}checked{% endif %}>
+      Show students the correct answers after they submit</label>
+
+    <button type="submit" class="button">Create draft</button>
+  </form>
+  <p><a href="{{ url_for('quizzes.list') }}">Back to quizzes</a></p>
+</section>
+{% endblock %}

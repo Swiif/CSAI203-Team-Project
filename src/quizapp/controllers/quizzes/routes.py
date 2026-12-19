@@ -1,178 +1,186 @@
-from datetime import datetime
-from flask import g, jsonify, request
-from quizapp.controllers.decorators import auth_required
-from quizapp.models.database import get_db
+"""Quizzes Blueprint: build, schedule, publish and review quizzes (FR6-FR8, FR10, FR18, FR19).
 
+Controllers only read the request, call quiz_model and answer with a redirect or
+a template. All rules and all SQL live in models/quiz_model.py.
+"""
+import csv
+import io
+
+from flask import Response, abort, flash, g, redirect, render_template, request, url_for
+
+from quizapp.controllers.decorators import role_required
 from quizapp.controllers.quizzes import bp
+from quizapp.models import quiz_model
+from quizapp.models.services.errors import ForbiddenError, NotFoundError, ServiceError, ValidationError
+
+instructor_only = role_required("instructor", "admin")
 
 
-def _cols(db, table):
-    return {row["name"] for row in db.execute(f"PRAGMA table_info({table})").fetchall()}
-
-
-@bp.get("/api/quizzes")
-@auth_required
-def list_quizzes():
-    db = get_db()
-    q_cols = _cols(db, "quizzes")
-    status_expr = "status" if "status" in q_cols else ("is_published" if "is_published" in q_cols else "'draft'")
-    rows = db.execute(
-        f"""
-        SELECT q.id, q.title, {status_expr} AS raw_status,
-               (SELECT COUNT(*) FROM quiz_questions qq WHERE qq.quiz_id = q.id) AS question_count
-        FROM quizzes q
-        ORDER BY q.id ASC
-        """
-    ).fetchall()
-
-    quizzes = []
-    for r in rows:
-        raw = r["raw_status"]
-        if isinstance(raw, int):
-            status = "published" if raw == 1 else "draft"
-        else:
-            status = str(raw or "draft")
-        quizzes.append({
-            "id": r["id"],
-            "title": r["title"],
-            "status": status,
-            "question_count": r["question_count"],
-        })
-    return jsonify({"quizzes": quizzes}), 200
-
-
-@bp.post("/api/quizzes")
-@auth_required
-def create_quiz():
-    data = request.get_json(silent=True) or {}
-    title = (data.get("title") or "").strip()
-    if not title:
-        return jsonify({"message": "Quiz title is required."}), 400
-
-    db = get_db()
-    q_cols = _cols(db, "quizzes")
-    cols = ["title"]
-    vals = [title]
-
-    if "instructor_id" in q_cols:
-        cols.append("instructor_id")
-        vals.append(g.user["id"])
-    elif "created_by" in q_cols:
-        cols.append("created_by")
-        vals.append(g.user["id"])
-
-    if "status" in q_cols:
-        cols.append("status")
-        vals.append("draft")
-    elif "is_published" in q_cols:
-        cols.append("is_published")
-        vals.append(0)
-
-    placeholders = ", ".join(["?"] * len(cols))
-    cur = db.execute(f"INSERT INTO quizzes ({', '.join(cols)}) VALUES ({placeholders})", vals)
-    db.commit()
-    return jsonify({"id": cur.lastrowid, "title": title, "status": "draft"}), 201
-
-
-@bp.post("/api/quizzes/<int:quiz_id>/questions")
-@auth_required
-def attach_question(quiz_id):
-    data = request.get_json(silent=True) or {}
-    question_id = data.get("question_id")
-    if not question_id:
-        return jsonify({"message": "Question ID is required."}), 400
-
-    db = get_db()
-    quiz = db.execute("SELECT id FROM quizzes WHERE id = ?", (quiz_id,)).fetchone()
-    if not quiz:
-        return jsonify({"message": f"Quiz #{quiz_id} does not exist."}), 404
-
-    question = db.execute("SELECT id FROM questions WHERE id = ?", (question_id,)).fetchone()
-    if not question:
-        return jsonify({"message": f"Question #{question_id} does not exist."}), 404
-
-    exists = db.execute(
-        "SELECT 1 FROM quiz_questions WHERE quiz_id = ? AND question_id = ?",
-        (quiz_id, question_id),
-    ).fetchone()
-    if exists:
-        return jsonify({"message": f"Question #{question_id} is already attached to Quiz #{quiz_id}."}), 409
-
-    qq_cols = _cols(db, "quiz_questions")
-    if "position" in qq_cols:
-        cnt = db.execute("SELECT COUNT(*) AS c FROM quiz_questions WHERE quiz_id = ?", (quiz_id,)).fetchone()["c"]
-        db.execute(
-            "INSERT INTO quiz_questions (quiz_id, question_id, position) VALUES (?, ?, ?)",
-            (quiz_id, question_id, cnt + 1),
-        )
+def _run(call, success_message, target):
+    """Run one model call: 404/403 pages for missing/foreign quizzes, a flash for everything else."""
+    try:
+        call()
+    except NotFoundError:
+        abort(404)
+    except ForbiddenError:
+        abort(403)
+    except ServiceError as error:
+        flash(str(error), "error")
     else:
-        db.execute(
-            "INSERT INTO quiz_questions (quiz_id, question_id) VALUES (?, ?)",
-            (quiz_id, question_id),
+        if success_message:
+            flash(success_message, "success")
+    return redirect(target)
+
+
+def _details_from_form():
+    return {
+        "title": request.form.get("title", ""),
+        "description": request.form.get("description", ""),
+        "duration_text": request.form.get("duration_minutes", ""),
+        "show_feedback": request.form.get("show_feedback") == "1",
+    }
+
+
+# ---------------------------------------------------------------- FR6 list and create
+@bp.get("/quizzes", endpoint="list")
+@instructor_only
+def list_quizzes():
+    status = request.args.get("status", "all")
+    if status not in quiz_model.STATUS_FILTERS:
+        status = "all"
+    return render_template(
+        "quizzes/list.html", quizzes=quiz_model.list_quizzes(g.user, status), status=status
+    )
+
+
+@bp.route("/quizzes/new", methods=["GET", "POST"], endpoint="new")
+@instructor_only
+def new_quiz():
+    values = {"title": "", "description": "", "duration_text": "60", "show_feedback": True}
+    if request.method == "POST":
+        values = _details_from_form()
+        try:
+            quiz_id = quiz_model.create_quiz(g.user, **values)
+        except ServiceError as error:
+            flash(str(error), "error")
+            return render_template("quizzes/new.html", values=values), 400
+        flash("Quiz created as a draft. Add questions and a schedule, then publish it.", "success")
+        return redirect(url_for("quizzes.edit", quiz_id=quiz_id))
+    return render_template("quizzes/new.html", values=values)
+
+
+# ---------------------------------------------------------------- edit page (details, FR7, FR8, FR10)
+@bp.route("/quizzes/<int:quiz_id>/edit", methods=["GET", "POST"], endpoint="edit")
+@instructor_only
+def edit_quiz(quiz_id):
+    if request.method == "POST":
+        return _run(
+            lambda: quiz_model.update_quiz(g.user, quiz_id, **_details_from_form()),
+            "Quiz details saved.",
+            url_for("quizzes.edit", quiz_id=quiz_id),
         )
-    db.commit()
-    return jsonify({"message": f"Question #{question_id} attached to Quiz #{quiz_id}."}), 201
+    try:
+        quiz = quiz_model.get_manageable_quiz(g.user, quiz_id)
+    except NotFoundError:
+        abort(404)
+    except ForbiddenError:
+        abort(403)
+    attempts = quiz_model.count_attempts(quiz_id)
+    return render_template(
+        "quizzes/edit.html",
+        quiz=quiz,
+        bank=quiz_model.bank_with_selection(quiz_id),
+        attempts=attempts,
+        can_edit_questions=not quiz["is_published"] and attempts == 0,
+        can_delete=attempts == 0,
+        submissions=quiz_model.count_submissions(quiz_id),
+    )
 
 
-@bp.patch("/api/quizzes/<int:quiz_id>/schedule")
-@auth_required
-def schedule_quiz(quiz_id):
-    data = request.get_json(silent=True) or {}
-    db = get_db()
-    quiz = db.execute("SELECT id FROM quizzes WHERE id = ?", (quiz_id,)).fetchone()
-    if not quiz:
-        return jsonify({"message": f"Quiz #{quiz_id} not found."}), 404
+@bp.post("/quizzes/<int:quiz_id>/questions", endpoint="save_questions")
+@instructor_only
+def save_questions(quiz_id):
+    def save():
+        points = {}
+        for raw_id in request.form.getlist("question_ids"):
+            try:
+                question_id = int(raw_id)
+            except ValueError:
+                raise ValidationError("One of the selected questions is not valid.") from None
+            points[question_id] = request.form.get(f"points_{question_id}", "")
+        quiz_model.set_questions(g.user, quiz_id, points)
 
-    q_cols = _cols(db, "quizzes")
-    updates = []
-    vals = []
-    for field in ("start_at", "end_at", "duration_minutes"):
-        if field in q_cols and field in data:
-            updates.append(f"{field} = ?")
-            vals.append(data[field])
-
-    if updates:
-        vals.append(quiz_id)
-        db.execute(f"UPDATE quizzes SET {', '.join(updates)} WHERE id = ?", vals)
-        db.commit()
-    return jsonify({"message": f"Quiz #{quiz_id} schedule updated."}), 200
+    return _run(save, "Questions saved. Total points updated.", url_for("quizzes.edit", quiz_id=quiz_id))
 
 
-@bp.patch("/api/quizzes/<int:quiz_id>/publish")
-@auth_required
-def publish_quiz(quiz_id):
-    db = get_db()
-    quiz = db.execute("SELECT id FROM quizzes WHERE id = ?", (quiz_id,)).fetchone()
-    if not quiz:
-        return jsonify({"message": f"Quiz #{quiz_id} not found."}), 404
-
-    cnt = db.execute("SELECT COUNT(*) AS c FROM quiz_questions WHERE quiz_id = ?", (quiz_id,)).fetchone()["c"]
-    if cnt == 0:
-        return jsonify({"message": f"Attach at least one question to Quiz #{quiz_id} before publishing."}), 400
-
-    q_cols = _cols(db, "quizzes")
-    if "status" in q_cols:
-        db.execute("UPDATE quizzes SET status = 'published' WHERE id = ?", (quiz_id,))
-    elif "is_published" in q_cols:
-        db.execute("UPDATE quizzes SET is_published = 1 WHERE id = ?", (quiz_id,))
-    if "published_at" in q_cols:
-        db.execute("UPDATE quizzes SET published_at = ? WHERE id = ?", (datetime.utcnow().isoformat(), quiz_id))
-
-    db.commit()
-    return jsonify({"message": f"Quiz #{quiz_id} is now published!"}), 200
+@bp.post("/quizzes/<int:quiz_id>/schedule", endpoint="save_schedule")
+@instructor_only
+def save_schedule(quiz_id):
+    return _run(
+        lambda: quiz_model.set_schedule(
+            g.user, quiz_id, request.form.get("start_time"), request.form.get("end_time")
+        ),
+        "Schedule saved.",
+        url_for("quizzes.edit", quiz_id=quiz_id),
+    )
 
 
-@bp.delete("/api/quizzes/<int:quiz_id>")
-@auth_required
+@bp.post("/quizzes/<int:quiz_id>/publish", endpoint="set_published")
+@instructor_only
+def set_published(quiz_id):
+    publish = request.form.get("publish") == "1"
+    return _run(
+        lambda: quiz_model.set_published(g.user, quiz_id, publish),
+        "Quiz published. Students can now see it." if publish else "Quiz unpublished. It is a draft again.",
+        url_for("quizzes.edit", quiz_id=quiz_id),
+    )
+
+
+@bp.post("/quizzes/<int:quiz_id>/delete", endpoint="delete")
+@instructor_only
 def delete_quiz(quiz_id):
-    db = get_db()
-    quiz = db.execute("SELECT id, title FROM quizzes WHERE id = ?", (quiz_id,)).fetchone()
-    if not quiz:
-        return jsonify({"message": f"Quiz #{quiz_id} not found."}), 404
+    title = {}
 
-    db.execute("DELETE FROM quiz_questions WHERE quiz_id = ?", (quiz_id,))
-    if _cols(db, "attempts"):
-        db.execute("DELETE FROM attempts WHERE quiz_id = ?", (quiz_id,))
-    db.execute("DELETE FROM quizzes WHERE id = ?", (quiz_id,))
-    db.commit()
-    return jsonify({"message": f"Deleted Quiz #{quiz_id} ('{quiz['title']}')."}), 200
+    def remove():
+        title["name"] = quiz_model.delete_quiz(g.user, quiz_id)
+
+    response = _run(remove, None, url_for("quizzes.list"))
+    if "name" in title:
+        flash(f"Quiz '{title['name']}' deleted.", "success")
+    else:  # refused: stay on the quiz page so the reason is next to the quiz
+        response = redirect(url_for("quizzes.edit", quiz_id=quiz_id))
+    return response
+
+
+# ---------------------------------------------------------------- FR18 summary, FR19 CSV
+@bp.get("/quizzes/<int:quiz_id>/summary", endpoint="summary")
+@instructor_only
+def quiz_summary(quiz_id):
+    try:
+        summary = quiz_model.quiz_summary(g.user, quiz_id, request.args.get("q", ""))
+    except NotFoundError:
+        abort(404)
+    except ForbiddenError:
+        abort(403)
+    return render_template("quizzes/summary.html", **summary)
+
+
+@bp.get("/quizzes/<int:quiz_id>/export.csv", endpoint="export_csv")
+@instructor_only
+def export_csv(quiz_id):
+    try:
+        rows = quiz_model.export_rows(g.user, quiz_id)
+    except NotFoundError:
+        abort(404)
+    except ForbiddenError:
+        abort(403)
+    if len(rows) == 1:  # header only
+        flash("There are no submissions to export yet.", "info")
+        return redirect(url_for("quizzes.summary", quiz_id=quiz_id))
+    buffer = io.StringIO()
+    csv.writer(buffer).writerows(rows)
+    return Response(
+        "\ufeff" + buffer.getvalue(),  # BOM so Excel shows Arabic names correctly
+        mimetype="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="quiz-{quiz_id}-results.csv"'},
+    )

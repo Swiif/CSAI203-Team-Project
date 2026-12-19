@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Summary · {{ quiz.title }}{% endblock %}
+{% block content %}
+<h1>{{ quiz.title }}: class summary</h1>
+<p><a href="{{ url_for('quizzes.edit', quiz_id=quiz.id) }}">Back to quiz</a></p>
+
+<div class="cards">
+  <div class="card"><h2>{{ submissions }}</h2><p>Submissions</p></div>
+  <div class="card"><h2>{{ average if average is not none else '-' }}</h2><p>Average score</p></div>
+  <div class="card"><h2>{{ highest if highest is not none else '-' }}</h2><p>Highest score</p></div>
+  <div class="card"><h2>{{ lowest if lowest is not none else '-' }}</h2><p>Lowest score</p></div>
+</div>
+
+<form method="get" class="filters" role="search">
+  <label for="q" class="sr-only">Search by student name</label>
+  <input id="q" name="q" value="{{ search }}" placeholder="Search by student name">
+  <button type="submit" class="button button-secondary">Search</button>
+  {% if submissions %}
+  <a class="button" href="{{ url_for('quizzes.export_csv', quiz_id=quiz.id) }}">Export CSV</a>
+  {% else %}
+  <button type="button" class="button" disabled title="No submissions to export yet">Export CSV</button>
+  {% endif %}
+</form>
+
+{% if rows %}
+<table class="table">
+  <thead><tr><th>Student</th><th>Score</th><th>Percentage</th><th>Submitted at</th><th>Late</th><th></th></tr></thead>
+  <tbody>
+  {% for r in rows %}
+    <tr>
+      <td data-label="Student"><strong>{{ r.name }}</strong><br><span class="muted">{{ r.username }}</span></td>
+      <td data-label="Score">{{ r.score if r.score is not none else 0 }}{% if r.max_score %} / {{ r.max_score }}{% endif %}</td>
+      <td data-label="Percentage">{{ (r.percentage ~ '%') if r.percentage is not none else '-' }}</td>
+      <td data-label="Submitted at">{{ (r.submitted_at or '').replace('T', ' ')[:16] }}</td>
+      <td data-label="Late">{% if r.is_late %}<span class="badge badge-warn">Late</span>{% else %}No{% endif %}</td>
+      <td data-label="Actions">
+        {% if has_endpoint('submissions.grade_attempt') %}
+        <a class="button button-small button-secondary" href="{{ url_for('submissions.grade_attempt', attempt_id=r.attempt_id) }}">Adjust marks</a>
+        {% endif %}
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% elif search %}
+<p class="empty">No student matches "{{ search }}".</p>
+{% else %}
+<p class="empty">No one has submitted this quiz yet.</p>
+{% endif %}
+{% endblock %}
