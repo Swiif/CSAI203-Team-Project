@@ -1,5 +1,4 @@
-from flask import Blueprint
+"""Submissions blueprint (FR11-FR15, FR20). Register it with app.register_blueprint(bp)."""
+from quizapp.controllers.submissions.routes import bp
 
-bp = Blueprint("submissions", __name__)
-
-from quizapp.controllers.submissions import routes  # noqa: E402,F401  (registers the routes on bp)
+__all__ = ["bp"]
