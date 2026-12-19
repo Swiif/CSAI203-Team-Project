@@ -418,21 +418,11 @@ def test_summary_empty_state_disables_the_export_button(instructor, make_quiz):
     assert "export.csv" not in page
 
 
-def test_summary_rows_link_to_the_grading_page_when_it_exists(app, make_quiz, make_submission):
-    def grade_attempt(attempt_id):
-        return "grading page"
-
-    app.add_url_rule("/attempts/<int:attempt_id>/grade", endpoint="submissions.grade_attempt", view_func=grade_attempt)
+def test_summary_rows_link_to_the_grading_page(app, make_quiz, make_submission):
     quiz_id = make_quiz()
     attempt_id = make_submission(quiz_id, "s1", "Alice", 5)
     page = signed_in(app, "instructor").get(f"/quizzes/{quiz_id}/summary").get_data(as_text=True)
     assert f"/attempts/{attempt_id}/grade" in page
-
-
-def test_summary_has_no_grading_link_before_that_page_exists(instructor, make_quiz, make_submission):
-    quiz_id = make_quiz()
-    make_submission(quiz_id, "s1", "Alice", 5)
-    assert "/grade" not in instructor.get(f"/quizzes/{quiz_id}/summary").get_data(as_text=True)
 
 
 # ---------------------------------------------------------------- FR19 CSV export
