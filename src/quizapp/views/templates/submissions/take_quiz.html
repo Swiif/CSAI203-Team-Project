@@ -34,6 +34,12 @@
     {% endif %}
   </div>
 
+  {% if exam.policy == "negative" %}
+  <div class="alert" role="alert">
+    <strong>Negative marking is on:</strong> wrong answers deduct 25% of the question's points. Blank answers score 0. Your total score will never go below 0.
+  </div>
+  {% endif %}
+
   <p>
     <span id="exam-progress-text">Answered 0 of {{ exam.questions|length }}</span>
     <progress id="exam-progress" class="exam-progress" value="0" max="{{ exam.questions|length }}"></progress>

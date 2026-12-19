@@ -15,9 +15,9 @@
     <tbody>
       {% for quiz in open_quizzes %}
       <tr>
-        <td>{{ quiz.title }}<br><small>{{ quiz.duration_minutes }} min</small></td>
-        <td>{{ quiz.closes_display or "No end time" }}</td>
-        <td>
+        <td data-label="Quiz">{{ quiz.title }}<br><small>{{ quiz.duration_minutes }} min</small></td>
+        <td data-label="Closes">{{ quiz.closes_display or "No end time" }}</td>
+        <td data-label="Action">
           <a class="button" href="{{ url_for('submissions.take_quiz', quiz_id=quiz.id) }}">
             {{ "Resume" if quiz.status == "in_progress" else "Start" }}
           </a>
@@ -39,13 +39,13 @@
     <tbody>
       {% for item in submitted %}
       <tr>
-        <td>{{ item.title }}<br><small>{{ item.submitted_display }}</small></td>
-        <td>
+        <td data-label="Quiz">{{ item.title }}<br><small>{{ item.submitted_display }}</small></td>
+        <td data-label="Score">
           {{ "%g"|format(item.score) if item.score is not none else "-" }}
           / {{ "%g"|format(item.max_score) if item.max_score is not none else "-" }}
           {% if item.is_late %}<span class="badge">Late</span>{% endif %}
         </td>
-        <td>
+        <td data-label="Details">
           {% if has_results %}
           <a href="{{ url_for('results.view', attempt_id=item.id) }}">View results</a>
           {% endif %}

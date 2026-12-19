@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Grading policy{% endblock %}
+{% block content %}
+<section class="card card-narrow">
+  <h1>Grading policy</h1>
+  <p class="muted">{{ quiz.title }}</p>
+  {% if locked %}
+  <p class="alert alert-info">A student has already submitted this quiz, so the policy can no longer change.</p>
+  {% endif %}
+  <form method="post" class="form">
+    <label><input type="radio" name="policy" value="standard" style="width:auto" {% if policy == "standard" %}checked{% endif %} {% if locked %}disabled{% endif %}>
+      Standard: right answers get full points, wrong answers get 0</label>
+    <label><input type="radio" name="policy" value="negative" style="width:auto" {% if policy == "negative" %}checked{% endif %} {% if locked %}disabled{% endif %}>
+      Negative marking: wrong answers lose 25% of the points, the total never goes below 0</label>
+    <button type="submit" class="button" {% if locked %}disabled{% endif %}>Save policy</button>
+  </form>
+  <p><a href="{{ url_for('quizzes.edit', quiz_id=quiz.id) }}">Back to quiz</a></p>
+</section>
+{% endblock %}
