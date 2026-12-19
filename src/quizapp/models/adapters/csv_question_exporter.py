@@ -1,4 +1,4 @@
-"""FR24: turns questions into the same CSV format that the FR22 import reads.
+"""FR26: turns questions into the same CSV format that the FR22 import reads.
 
 Text is written exactly as it is stored, so an exported file can be imported
 again. The | sign separates options, so an option that contains | cannot be

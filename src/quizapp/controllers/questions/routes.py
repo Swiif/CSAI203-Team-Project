@@ -28,7 +28,7 @@ def bank():
 @bp.get("/questions/export.csv")
 @role_required(*INSTRUCTOR)
 def export_questions():
-    """FR24: download the questions of the current filter in the import format."""
+    """FR26: download the questions of the current filter in the import format."""
     search = request.args.get("q", "").strip()
     q_type = request.args.get("type", "")
     tag_id = request.args.get("tag", "")

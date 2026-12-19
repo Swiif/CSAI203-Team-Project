@@ -1,4 +1,4 @@
-"""FR24: export the question bank to CSV through the real bank page."""
+"""FR26: export the question bank to CSV through the real bank page."""
 import csv
 import io
 
