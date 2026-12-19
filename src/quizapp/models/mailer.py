@@ -76,7 +76,7 @@ def send_submission_confirmation(
     message = build_confirmation(to_email, sender, student_name, quiz_title, score, max_score, submitted_at)
 
     if settings is None:
-        logger.info(
+        logger.warning(
             "Mail is not configured; confirmation logged instead. To=%s Subject=%s Body=%s",
             to_email,
             message["Subject"],
