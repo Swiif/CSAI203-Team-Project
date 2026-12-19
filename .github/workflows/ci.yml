@@ -32,6 +32,9 @@ jobs:
           --cov-report=xml
           --cov-fail-under=$COVERAGE_FAIL_UNDER
 
+      - name: Show the coverage on the run page
+        run: coverage report --format=markdown >> $GITHUB_STEP_SUMMARY
+
       - name: Upload coverage report
         if: always()
         uses: actions/upload-artifact@v4
