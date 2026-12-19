@@ -31,6 +31,9 @@ COLUMN_MIGRATIONS = {
         "locked_until": "TEXT",
         "created_at": "TEXT",
     },
+    "attempts": {
+        "marks_json": "TEXT NOT NULL DEFAULT '{}'",
+    },
 }
 
 DEMO_ACCOUNTS = (

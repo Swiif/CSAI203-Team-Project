@@ -49,3 +49,16 @@ def test_seeding_skips_a_demo_account_whose_email_is_taken(app):
         db.seed_demo_data()
 
         assert conn.execute("SELECT COUNT(*) FROM users WHERE username = 'admin'").fetchone()[0] == 0
+
+
+def test_an_older_database_gets_the_marks_column(app):
+    """Databases created before marks_json existed must keep working after an update."""
+    with app.app_context():
+        conn = get_db()
+        conn.execute("ALTER TABLE attempts DROP COLUMN marks_json")
+        conn.commit()
+
+        DatabaseManager.instance().create_schema()
+
+        columns = {row["name"] for row in conn.execute("PRAGMA table_info(attempts)")}
+    assert "marks_json" in columns
