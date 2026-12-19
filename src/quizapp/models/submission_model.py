@@ -1,10 +1,8 @@
-"""All SQL and business rules of the submissions module (FR11-FR15, FR24).
+"""Business rules of the submissions module (FR11-FR15, FR24). All SQL is in SubmissionRepository.
 
-Controllers call these functions and never touch the database.
-
-Tables used (agreed team schema): quizzes, questions, quiz_questions (read
-only), attempts (mine), and quiz_grading (FR24). Times are stored as ISO-8601
-text; the server clock (now_utc) alone decides deadlines, never the browser.
+Controllers call these functions and never touch the database. Times are stored
+as ISO-8601 text; the server clock (now_utc) alone decides deadlines, never the
+browser.
 """
 from __future__ import annotations
 
@@ -13,7 +11,8 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Mapping
 
 from quizapp.models import grading
-from quizapp.models.database import get_db, now_utc
+from quizapp.models.database import now_utc
+from quizapp.models.repositories.submission_repository import SubmissionRepository
 
 # The browser auto-submits at 00:00 but the request needs a moment to arrive.
 # Without this allowance almost every auto-submit would be flagged late.
@@ -21,6 +20,10 @@ SUBMIT_GRACE_SECONDS = 10
 
 TRUE_FALSE_OPTIONS = ["True", "False"]
 VALID_POLICIES = ("standard", "negative")
+
+
+def _repo() -> SubmissionRepository:
+    return SubmissionRepository()
 
 
 # --------------------------------------------------------------------------- #
@@ -138,31 +141,17 @@ def _load_json_object(text: object) -> dict[str, Any]:
 
 
 def _get_quiz(quiz_id: int) -> dict[str, Any] | None:
-    row = get_db().execute(
-        """SELECT id, title, description, start_time, end_time, is_published,
-                  total_points, instructor_id, duration_minutes, show_feedback
-             FROM quizzes WHERE id = ?""",
-        (quiz_id,),
-    ).fetchone()
-    return dict(row) if row else None
+    return _repo().find_quiz(quiz_id)
 
 
 def get_quiz_policy(quiz_id: int) -> str:
     """Return the quiz grading policy ('standard' or 'negative'). Default: 'standard'."""
-    row = get_db().execute(
-        "SELECT policy FROM quiz_grading WHERE quiz_id = ?",
-        (quiz_id,),
-    ).fetchone()
-    return str(row["policy"]) if row else "standard"
+    return _repo().find_policy(quiz_id) or "standard"
 
 
 def has_submitted_attempts(quiz_id: int) -> bool:
     """True if at least one student has already submitted this quiz."""
-    row = get_db().execute(
-        "SELECT 1 FROM attempts WHERE quiz_id = ? AND is_submitted = 1 LIMIT 1",
-        (quiz_id,),
-    ).fetchone()
-    return row is not None
+    return _repo().has_submissions(quiz_id)
 
 
 def set_quiz_policy(quiz_id: int, policy: str) -> str:
@@ -173,19 +162,12 @@ def set_quiz_policy(quiz_id: int, policy: str) -> str:
         raise SubmissionError("Invalid grading policy. Choose 'standard' or 'negative'.")
     if has_submitted_attempts(quiz_id):
         raise PolicyLocked("Cannot change grading policy after a student has submitted.")
-    db = get_db()
-    with db:
-        db.execute(
-            """INSERT INTO quiz_grading (quiz_id, policy) VALUES (?, ?)
-               ON CONFLICT(quiz_id) DO UPDATE SET policy = excluded.policy""",
-            (quiz_id, policy),
-        )
+    _repo().save_policy(quiz_id, policy)
     return policy
 
 
 def _get_attempt(attempt_id: int) -> dict[str, Any] | None:
-    row = get_db().execute("SELECT * FROM attempts WHERE id = ?", (attempt_id,)).fetchone()
-    return dict(row) if row else None
+    return _repo().find_attempt(attempt_id)
 
 
 def _owned_attempt(attempt_id: int, student_id: int) -> dict[str, Any]:
@@ -199,17 +181,8 @@ def _owned_attempt(attempt_id: int, student_id: int) -> dict[str, Any]:
 
 def _load_questions(quiz_id: int) -> list[dict[str, Any]]:
     """Quiz questions WITH the answer key. Never send these rows to a browser."""
-    rows = get_db().execute(
-        """SELECT q.id, q.prompt, q.q_type, q.options_json, q.correct_answer,
-                  COALESCE(qq.points, q.points) AS points
-             FROM quiz_questions qq
-             JOIN questions q ON q.id = qq.question_id
-            WHERE qq.quiz_id = ?
-            ORDER BY qq.question_id""",
-        (quiz_id,),
-    ).fetchall()
     questions = []
-    for row in rows:
+    for row in _repo().questions_of(quiz_id):
         if row["q_type"] == "true_false":
             options = list(TRUE_FALSE_OPTIONS)
         else:
@@ -244,17 +217,8 @@ def _clean_answers(raw: object, valid_ids: set[str]) -> dict[str, str]:
 def list_open_quizzes(student_id: int) -> list[dict[str, Any]]:
     """Published quizzes the student can start now, or has started and not submitted."""
     now = _now()
-    rows = get_db().execute(
-        """SELECT q.id, q.title, q.start_time, q.end_time, q.duration_minutes,
-                  a.id AS attempt_id, a.is_submitted
-             FROM quizzes q
-             LEFT JOIN attempts a ON a.quiz_id = q.id AND a.student_id = ?
-            WHERE q.is_published = 1
-            ORDER BY q.end_time, q.id""",
-        (student_id,),
-    ).fetchall()
     result = []
-    for row in rows:
+    for row in _repo().published_quizzes_for(student_id):
         if row["is_submitted"]:
             continue
         starts, ends = _as_dt(row["start_time"]), _as_dt(row["end_time"])
@@ -274,15 +238,8 @@ def list_open_quizzes(student_id: int) -> list[dict[str, Any]]:
 
 
 def list_submitted_attempts(student_id: int) -> list[dict[str, Any]]:
-    rows = get_db().execute(
-        """SELECT a.id, a.quiz_id, q.title, a.score, a.max_score, a.is_late,
-                  a.auto_submitted, a.submitted_at
-             FROM attempts a JOIN quizzes q ON q.id = a.quiz_id
-            WHERE a.student_id = ? AND a.is_submitted = 1
-            ORDER BY a.submitted_at DESC""",
-        (student_id,),
-    ).fetchall()
-    return [{**dict(row), "submitted_display": _display(row["submitted_at"])} for row in rows]
+    rows = _repo().submitted_attempts_of(student_id)
+    return [{**row, "submitted_display": _display(row["submitted_at"])} for row in rows]
 
 
 # --------------------------------------------------------------------------- #
@@ -290,20 +247,17 @@ def list_submitted_attempts(student_id: int) -> list[dict[str, Any]]:
 # --------------------------------------------------------------------------- #
 def start_or_resume_attempt(quiz_id: int, student_id: int) -> dict[str, Any]:
     """Return the student's attempt for this quiz, creating it only the first time."""
-    db = get_db()
     quiz = _get_quiz(quiz_id)
     if quiz is None:
         raise QuizNotFound("Quiz not found.")
     if not quiz["is_published"]:
         raise QuizUnavailable("This quiz is not available.")
 
-    existing = db.execute(
-        "SELECT * FROM attempts WHERE quiz_id = ? AND student_id = ?", (quiz_id, student_id)
-    ).fetchone()
+    existing = _repo().find_student_attempt(quiz_id, student_id)
     if existing is not None:
         if existing["is_submitted"]:
             raise AlreadySubmitted("You have already submitted this quiz.", existing["id"])
-        return dict(existing)  # resume: never insert a second row
+        return existing  # resume: never insert a second row
 
     now = _now()
     starts, ends = _as_dt(quiz["start_time"]), _as_dt(quiz["end_time"])
@@ -314,15 +268,7 @@ def start_or_resume_attempt(quiz_id: int, student_id: int) -> dict[str, Any]:
     if not _load_questions(quiz_id):
         raise QuizUnavailable("This quiz has no questions yet.")
 
-    with db:  # OR IGNORE: a parallel double click cannot create a duplicate
-        db.execute(
-            "INSERT OR IGNORE INTO attempts (quiz_id, student_id, started_at) VALUES (?, ?, ?)",
-            (quiz_id, student_id, _iso(now)),
-        )
-    created = db.execute(
-        "SELECT * FROM attempts WHERE quiz_id = ? AND student_id = ?", (quiz_id, student_id)
-    ).fetchone()
-    return dict(created)
+    return _repo().start_attempt(quiz_id, student_id, _iso(now))
 
 
 def get_exam(attempt_id: int, student_id: int) -> dict[str, Any]:
@@ -371,15 +317,8 @@ def save_answer(attempt_id: int, student_id: int, question_id: object, answer: o
     if not isinstance(answer, str) or answer not in question["options"]:
         raise InvalidAnswer("That is not one of the answer choices.")
 
-    db = get_db()
-    with db:  # one atomic statement: concurrent auto-saves cannot overwrite each other
-        cursor = db.execute(
-            """UPDATE attempts SET answers_json = json_set(answers_json, ?, ?)
-                WHERE id = ? AND is_submitted = 0""",
-            (f'$."{question_id}"', answer, attempt_id),
-        )
-        if cursor.rowcount != 1:
-            raise AlreadySubmitted("This quiz was already submitted.", attempt_id)
+    if not _repo().save_answer(attempt_id, question_id, answer):
+        raise AlreadySubmitted("This quiz was already submitted.", attempt_id)
     return _iso(now)
 
 
@@ -411,26 +350,18 @@ def submit_attempt(
     now = _now()
     late = _is_late(now, compute_deadline(attempt["started_at"], quiz["duration_minutes"], quiz["end_time"]))
 
-    db = get_db()
-    with db:  # answers, marks, score, flags: all or nothing
-        cursor = db.execute(
-            """UPDATE attempts
-                  SET answers_json = ?, marks_json = ?, score = ?, max_score = ?,
-                      is_submitted = 1, submitted_at = ?, is_late = ?, auto_submitted = ?
-                WHERE id = ? AND is_submitted = 0""",
-            (
-                json.dumps(final_answers),
-                json.dumps(result.marks),
-                result.score,
-                result.max_score,
-                _iso(now),
-                int(late),
-                int(auto_submitted),
-                attempt_id,
-            ),
-        )
-        if cursor.rowcount != 1:  # lost a race with a parallel submit
-            raise AlreadySubmitted("This quiz was already submitted.", attempt_id)
+    saved = _repo().submit(  # answers, marks, score, flags: all or nothing
+        attempt_id,
+        answers_json=json.dumps(final_answers),
+        marks_json=json.dumps(result.marks),
+        score=result.score,
+        max_score=result.max_score,
+        submitted_at=_iso(now),
+        is_late=late,
+        auto_submitted=auto_submitted,
+    )
+    if not saved:  # lost a race with a parallel submit
+        raise AlreadySubmitted("This quiz was already submitted.", attempt_id)
 
     return {
         "attempt_id": attempt_id,
@@ -447,18 +378,9 @@ def submit_attempt(
 # FR14: instructor mark adjustment
 # --------------------------------------------------------------------------- #
 def get_attempt_for_grading(attempt_id: int) -> dict[str, Any]:
-    row = get_db().execute(
-        """SELECT a.*, u.full_name AS student_name, u.username AS student_username,
-                  q.title AS quiz_title
-             FROM attempts a
-             JOIN users u ON u.id = a.student_id
-             JOIN quizzes q ON q.id = a.quiz_id
-            WHERE a.id = ?""",
-        (attempt_id,),
-    ).fetchone()
-    if row is None:
+    attempt = _repo().find_attempt_for_grading(attempt_id)
+    if attempt is None:
         raise AttemptNotFound("Attempt not found.")
-    attempt = dict(row)
     policy = get_quiz_policy(attempt["quiz_id"])
     answers = _load_json_object(attempt["answers_json"])
     marks = _load_json_object(attempt["marks_json"])
@@ -505,10 +427,5 @@ def adjust_marks(attempt_id: int, raw_marks: Mapping[str, object]) -> float:
         raise InvalidMarks(str(exc)) from None
 
     total = grading.calculate_total(new_marks)
-    db = get_db()
-    with db:
-        db.execute(
-            "UPDATE attempts SET marks_json = ?, score = ? WHERE id = ?",
-            (json.dumps(new_marks), total, attempt_id),
-        )
+    _repo().save_marks(attempt_id, json.dumps(new_marks), total)
     return total

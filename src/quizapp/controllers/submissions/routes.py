@@ -1,4 +1,5 @@
-"""HTTP layer of the submissions module. No SQL here: see models/submission_model.py."""
+"""HTTP layer of the submissions module. No SQL here: the rules are in
+models/submission_model.py and the SQL is in SubmissionRepository."""
 from __future__ import annotations
 
 from flask import (
