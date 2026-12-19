@@ -1,0 +1,36 @@
+﻿{% extends "base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block content %}
+<h1>{{ heading }}</h1>
+<form method="post" class="form card">
+  <label for="prompt">Question</label>
+  <textarea id="prompt" name="prompt" rows="3">{{ q.prompt }}</textarea>
+
+  <label for="q_type">Type</label>
+  <select id="q_type" name="q_type">
+    <option value="mcq" {% if q.q_type == 'mcq' %}selected{% endif %}>Multiple choice</option>
+    <option value="true_false" {% if q.q_type == 'true_false' %}selected{% endif %}>True / False</option>
+  </select>
+
+  <label for="options">Options (multiple choice only, one per line)</label>
+  <textarea id="options" name="options" rows="4">{{ q.options_text }}</textarea>
+
+  <label for="correct_answer">Correct answer (the exact option text, or True / False)</label>
+  <input id="correct_answer" name="correct_answer" type="text" value="{{ q.correct_answer }}">
+
+  <label for="points">Points</label>
+  <input id="points" name="points" type="text" value="{{ q.points }}">
+
+  <fieldset>
+    <legend>Tags</legend>
+    {% for t in tags %}
+      <label><input type="checkbox" name="tags" value="{{ t.id }}" {% if t.id in q.tag_ids %}checked{% endif %}> {{ t.name }}</label>
+    {% else %}
+      <p>No tags yet. Add one on the Question Bank page.</p>
+    {% endfor %}
+  </fieldset>
+
+  <button type="submit" class="button">Save</button>
+  <a href="{{ url_for('questions.bank') }}">Cancel</a>
+</form>
+{% endblock %}
