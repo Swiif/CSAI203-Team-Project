@@ -1,4 +1,4 @@
-"""JSON auth API used by the desktop client, and the shared access decorators."""
+"""JSON auth API and the shared access decorators."""
 
 
 def test_register_login_and_me_with_a_token(client):

@@ -21,6 +21,9 @@
       {% if g.user.role == 'student' and has_endpoint('submissions.my_quizzes') %}
         <a href="{{ url_for('submissions.my_quizzes') }}">My Quizzes</a>
       {% endif %}
+      {% if g.user.role == 'student' and has_endpoint('results.gradebook') %}
+        <a href="{{ url_for('results.gradebook') }}">Gradebook</a>
+      {% endif %}
       {% if g.user.role == 'admin' %}
         <a href="{{ url_for('admin.users') }}">Users</a>
       {% endif %}
