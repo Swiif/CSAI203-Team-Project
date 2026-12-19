@@ -37,7 +37,7 @@ def _execute(app, sql, params=()):
 def _set_passcode(app, quiz_id, admin_id):
     """Set a quiz passcode using the real QuizAccessService and a real admin user."""
     with app.app_context():
-        QuizAccessService().set_passcode(quiz_id, "secret", admin_id)
+        QuizAccessService().set_passcode({"id": admin_id, "role": "admin"}, quiz_id, "secret")
 
 
 def _unlock_passcode(client, quiz_id):
