@@ -15,7 +15,8 @@ class QuizRepository(BaseRepository):
 
     def count_submissions(self, quiz_id: int) -> int:
         row = self._fetch_one(
-            "SELECT COUNT(*) FROM submissions WHERE quiz_id = ?", (quiz_id,)
+            "SELECT COUNT(*) FROM attempts WHERE quiz_id = ? AND is_submitted = 1",
+            (quiz_id,),
         )
         return int(row[0]) if row else 0
 
@@ -24,6 +25,103 @@ class QuizRepository(BaseRepository):
             "SELECT COUNT(*) FROM attempts WHERE quiz_id = ?", (quiz_id,)
         )
         return int(row[0]) if row else 0
+
+    def count_questions(self, quiz_id: int) -> int:
+        row = self._fetch_one(
+            "SELECT COUNT(*) FROM quiz_questions WHERE quiz_id = ?", (quiz_id,)
+        )
+        return int(row[0]) if row else 0
+
+    def list_for_user(
+        self, instructor_id: int | None, status: str = "all"
+    ) -> list[dict]:
+        sql = """
+            SELECT q.*,
+                   (SELECT COUNT(*) FROM quiz_questions qq WHERE qq.quiz_id = q.id) AS question_count,
+                   (SELECT COUNT(*) FROM attempts a WHERE a.quiz_id = q.id AND a.is_submitted = 1) AS submission_count
+            FROM quizzes q
+        """
+        where, params = [], []
+        if instructor_id is not None:
+            where.append("q.instructor_id = ?")
+            params.append(instructor_id)
+        if status == "draft":
+            where.append("q.is_published = 0")
+        elif status == "published":
+            where.append("q.is_published = 1")
+        if where:
+            sql += " WHERE " + " AND ".join(where)
+        sql += " ORDER BY q.id DESC"
+        return [dict(row) for row in self._fetch_all(sql, tuple(params))]
+
+    def bank_with_selection(self, quiz_id: int) -> list[dict]:
+        rows = self._fetch_all(
+            """SELECT q.id, q.prompt, q.q_type, q.points AS default_points, qq.points AS quiz_points
+               FROM questions q
+               LEFT JOIN quiz_questions qq ON qq.question_id = q.id AND qq.quiz_id = ?
+               ORDER BY q.id""",
+            (quiz_id,),
+        )
+        return [dict(row) for row in rows]
+
+    def known_question_ids(self) -> set[int]:
+        return {row[0] for row in self._fetch_all("SELECT id FROM questions")}
+
+    def recalculate_total_points(
+        self, quiz_id: int, conn: sqlite3.Connection | None = None
+    ) -> int:
+        db = conn or self.connection
+        row = db.execute(
+            "SELECT COALESCE(SUM(points), 0) FROM quiz_questions WHERE quiz_id = ?",
+            (quiz_id,),
+        ).fetchone()
+        total = row[0] if row else 0
+        db.execute(
+            "UPDATE quizzes SET total_points = ? WHERE id = ?",
+            (total, quiz_id),
+        )
+        if conn is None:
+            db.commit()
+        return total
+
+    def save_questions(self, quiz_id: int, cleaned: dict[int, int]) -> int:
+        """Replace all quiz questions in a single transaction (all or nothing)."""
+        db = self.connection
+        try:
+            db.execute("DELETE FROM quiz_questions WHERE quiz_id = ?", (quiz_id,))
+            db.executemany(
+                "INSERT INTO quiz_questions (quiz_id, question_id, points) VALUES (?, ?, ?)",
+                [(quiz_id, q_id, pts) for q_id, pts in cleaned.items()],
+            )
+            total = self.recalculate_total_points(quiz_id, conn=db)
+            db.commit()
+            return total
+        except sqlite3.Error:
+            db.rollback()
+            raise
+
+    def summary_stats(self, quiz_id: int) -> sqlite3.Row | None:
+        return self._fetch_one(
+            """SELECT COUNT(*) AS n, AVG(COALESCE(score, 0)) AS average,
+                      MAX(COALESCE(score, 0)) AS highest, MIN(COALESCE(score, 0)) AS lowest
+               FROM attempts WHERE quiz_id = ? AND is_submitted = 1""",
+            (quiz_id,),
+        )
+
+    def summary_rows(self, quiz_id: int, search: str = "") -> list[sqlite3.Row]:
+        sql = """SELECT a.id AS attempt_id, u.username, u.full_name, a.score, a.max_score,
+                        a.submitted_at, a.is_late
+                 FROM attempts a JOIN users u ON u.id = a.student_id
+                 WHERE a.quiz_id = ? AND a.is_submitted = 1"""
+        params: list = [quiz_id]
+        search = (search or "").strip()
+        if search:
+            escaped = search.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            like = f"%{escaped}%"
+            sql += " AND (u.full_name LIKE ? ESCAPE '\\' OR u.username LIKE ? ESCAPE '\\')"
+            params += [like, like]
+        sql += " ORDER BY u.full_name, u.username"
+        return self._fetch_all(sql, tuple(params))
 
     def create(
         self,
@@ -96,14 +194,7 @@ class QuizRepository(BaseRepository):
                    WHERE quiz_id = ?""",
                 (new_quiz_id, original["id"]),
             )
-            row = db.execute(
-                "SELECT COALESCE(SUM(points), 0) FROM quiz_questions WHERE quiz_id = ?",
-                (new_quiz_id,),
-            ).fetchone()
-            db.execute(
-                "UPDATE quizzes SET total_points = ? WHERE id = ?",
-                (row[0], new_quiz_id),
-            )
+            self.recalculate_total_points(new_quiz_id, conn=db)
             db.commit()
             return new_quiz_id
         except Exception:
