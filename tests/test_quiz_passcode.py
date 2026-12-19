@@ -36,7 +36,10 @@ def start_route(app):
         return f"started quiz {quiz_id}"
 
     # same URL and endpoint name the passcode page sends students to afterwards
-    app.add_url_rule("/quizzes/<int:quiz_id>/take", endpoint="submissions.take_quiz", view_func=take_quiz)
+    if "submissions.take_quiz" in app.view_functions:  # the real page exists: stand in for it
+        app.view_functions["submissions.take_quiz"] = take_quiz
+    else:
+        app.add_url_rule("/quizzes/<int:quiz_id>/take", endpoint="submissions.take_quiz", view_func=take_quiz)
 
     @app.post("/api/test-start/<int:quiz_id>")
     @login_required
@@ -45,6 +48,13 @@ def start_route(app):
         return {"started": quiz_id}
 
     return "/quizzes/{}/take"
+
+
+def ensure_owner_column(db):
+    """Add quizzes.instructor_id only if the schema does not have it yet."""
+    columns = {row["name"] for row in db.execute("PRAGMA table_info(quizzes)")}
+    if "instructor_id" not in columns:
+        db.execute("ALTER TABLE quizzes ADD COLUMN instructor_id INTEGER")
 
 
 def set_passcode(client, quiz_id, passcode):
@@ -116,7 +126,7 @@ def test_only_the_quiz_owner_can_change_it_once_quizzes_have_owners(app, make_us
     other = make_user("other_teacher", role="instructor")
     with app.app_context():
         db = get_db()
-        db.execute("ALTER TABLE quizzes ADD COLUMN instructor_id INTEGER")
+        ensure_owner_column(db)
         owner_id = db.execute("SELECT id FROM users WHERE username = 'instructor'").fetchone()[0]
         db.execute("UPDATE quizzes SET instructor_id = ? WHERE id = ?", (owner_id, quiz_id))
         db.commit()
@@ -206,7 +216,8 @@ def test_passcode_page_ignores_next_links_to_other_sites(app, login, client, mak
     set_passcode(client, quiz_id, "quiz123")
     student = as_student(app)
     response = student.post(f"/quizzes/{quiz_id}/enter?next=//evil.example", data={"passcode": "quiz123"})
-    assert response.headers["Location"] == "/dashboard"
+    # the quiz page once it exists, the dashboard until then; never the other site
+    assert response.headers["Location"] in ("/dashboard", f"/quizzes/{quiz_id}/take")
 
 
 # ---------------------------------------------------------------- JSON API
@@ -293,7 +304,7 @@ def test_other_instructors_get_403_on_the_settings_page_once_quizzes_have_owners
     make_user("other_teacher", role="instructor")
     with app.app_context():
         db = get_db()
-        db.execute("ALTER TABLE quizzes ADD COLUMN instructor_id INTEGER")
+        ensure_owner_column(db)
         db.execute("UPDATE quizzes SET instructor_id = (SELECT id FROM users WHERE username = 'instructor')")
         db.commit()
     login("other_teacher")
