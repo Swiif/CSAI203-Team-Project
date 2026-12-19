@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}{{ exam.quiz.title }}{% endblock %}
+{% block content %}
+<style>
+  .exam-head { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; }
+  .exam-head h1 { margin: 0; overflow-wrap: anywhere; }
+  .exam-timer { font-size: 1.75rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .exam-timer.is-low { color: #b3261e; }
+  .exam-progress { width: 100%; }
+  .exam-nav { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.5rem, 1fr)); gap: .5rem; margin: .75rem 0; }
+  .exam-nav button { min-height: 2.5rem; }
+  .exam-nav button.is-answered { font-weight: 700; text-decoration: underline; }
+  .exam-nav button.is-current { outline: 3px solid currentColor; }
+  .exam-question h2 { overflow-wrap: anywhere; }
+  .exam-options { border: 0; padding: 0; margin: 0; min-width: 0; }
+  .exam-option { display: flex; gap: .6rem; align-items: center; padding: .6rem; margin: .4rem 0; border: 2px solid #c9d1d9; border-radius: 8px; cursor: pointer; overflow-wrap: anywhere; }
+  .exam-option:has(input:checked) { border-color: #0f5c6e; background: #e1f0f3; font-weight: 600; }
+  .exam-actions { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: space-between; margin-top: 1rem; }
+  .exam-hidden { display: none !important; }
+  .exam-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .exam-sync { font-size: .9rem; }
+</style>
+
+<form id="exam-form" class="form" method="post" action="{{ submit_url }}">
+  <input type="hidden" name="auto_submitted" id="exam-auto" value="0">
+
+  <div class="exam-head">
+    <div>
+      <h1>{{ exam.quiz.title }}</h1>
+      <small>{{ exam.questions|length }} questions &middot; {{ exam.quiz.duration_minutes }} minutes</small>
+    </div>
+    {% if exam.remaining_seconds is not none %}
+    <div id="exam-timer" class="exam-timer" role="timer" aria-label="Time remaining">--:--</div>
+    {% endif %}
+  </div>
+
+  <p>
+    <span id="exam-progress-text">Answered 0 of {{ exam.questions|length }}</span>
+    <progress id="exam-progress" class="exam-progress" value="0" max="{{ exam.questions|length }}"></progress>
+  </p>
+  <p id="exam-sync" class="exam-sync" role="status">Saved</p>
+  <div id="exam-message" class="alert exam-hidden" role="alert"></div>
+
+  <div id="exam-main">
+    <nav id="exam-nav" class="exam-nav" aria-label="Question navigator">
+      {% for q in exam.questions %}
+      <button type="button" class="button" data-goto="{{ loop.index0 }}" aria-label="Question {{ loop.index }}">{{ loop.index }}</button>
+      {% endfor %}
+    </nav>
+
+    {% for q in exam.questions %}
+    <section class="card exam-question" data-qid="{{ q.id }}">
+      <h2>Question {{ loop.index }} of {{ exam.questions|length }} <span class="badge">{{ "%g"|format(q.points) }} pts</span></h2>
+      <p>{{ q.prompt }}</p>
+      <fieldset class="exam-options">
+        <legend class="exam-sr">Choose one answer</legend>
+        {% for option in q.options %}
+        <label class="exam-option">
+          <input type="radio" name="q_{{ q.id }}" value="{{ option }}"
+                 {% if exam.saved_answers.get(q.id|string) == option %}checked{% endif %}>
+          <span>{{ option }}</span>
+        </label>
+        {% endfor %}
+      </fieldset>
+    </section>
+    {% endfor %}
+
+    <div class="exam-actions">
+      <button type="button" class="button" id="exam-prev">Previous</button>
+      <button type="button" class="button" id="exam-next">Next</button>
+      <button type="button" class="button" id="exam-finish">Finish quiz</button>
+    </div>
+    <noscript><button type="submit" class="button">Submit quiz</button></noscript>
+  </div>
+
+  <section id="exam-review" class="card exam-hidden" aria-live="polite">
+    <h2>Review before submitting</h2>
+    <p id="exam-review-text">Answered 0 of {{ exam.questions|length }}</p>
+    <p id="exam-review-warning" class="exam-hidden">Unanswered questions score zero.</p>
+    <div class="exam-actions">
+      <button type="button" class="button" id="exam-return">Return to quiz</button>
+      <button type="button" class="button" id="exam-confirm">Confirm submit</button>
+    </div>
+  </section>
+</form>
+
+<script type="application/json" id="exam-config">{{ js_config|tojson }}</script>
+<script src="{{ url_for('static', filename='js/take_quiz.js') }}" defer></script>
+{% endblock %}
