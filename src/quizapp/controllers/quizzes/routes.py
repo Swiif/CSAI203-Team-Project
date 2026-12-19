@@ -184,3 +184,16 @@ def export_csv(quiz_id):
         mimetype="text/csv",
         headers={"Content-Disposition": f'attachment; filename="quiz-{quiz_id}-results.csv"'},
     )
+
+
+@bp.post("/quizzes/<int:quiz_id>/duplicate")
+@role_required("instructor", "admin")
+def duplicate_quiz(quiz_id: int):
+    try:
+        new_quiz_id = quiz_model.duplicate_quiz(g.user, quiz_id)
+    except NotFoundError:
+        abort(404)
+    except ForbiddenError:
+        abort(403)
+    flash("Quiz duplicated as a draft.", "success")
+    return redirect(url_for("quizzes.edit", quiz_id=new_quiz_id))
