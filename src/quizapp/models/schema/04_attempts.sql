@@ -14,8 +14,8 @@ CREATE TABLE IF NOT EXISTS attempts (
     auto_submitted  INTEGER NOT NULL DEFAULT 0 CHECK (auto_submitted IN (0, 1)),
     answers_json    TEXT    NOT NULL DEFAULT '{}',
     marks_json      TEXT    NOT NULL DEFAULT '{}',
-    score           REAL,
-    max_score       REAL,
+    score           NUMERIC,
+    max_score       NUMERIC,
     UNIQUE (quiz_id, student_id)
 );
 
