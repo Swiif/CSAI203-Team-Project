@@ -3,7 +3,7 @@ from flask import abort, flash, redirect, render_template, request, url_for
 from quizapp.controllers.decorators import role_required
 from quizapp.controllers.questions import bp
 from quizapp.models import question_model as qm
-
+from quizapp.models.services.question_import_service import QuestionImportService
 INSTRUCTOR = ("instructor", "admin")
 
 
@@ -113,3 +113,28 @@ def add_tag():
     else:
         flash("Tag created.", "success")
     return redirect(request.referrer or url_for("questions.bank"))
+@bp.post("/questions/import")
+@role_required(*INSTRUCTOR)
+def import_questions():
+    """FR22: bulk import of questions from a CSV file."""
+    file = request.files.get("file")
+    if file is None or not file.filename:
+        flash("Choose a CSV file first.", "error")
+        return redirect(url_for("questions.bank"))
+    if not file.filename.lower().endswith(".csv"):
+        flash("The file must be a .csv file.", "error")
+        return redirect(url_for("questions.bank"))
+    try:
+        text = file.read().decode("utf-8-sig")
+    except UnicodeDecodeError:
+        flash("The file could not be read. Save it as UTF-8 CSV.", "error")
+        return redirect(url_for("questions.bank"))
+    try:
+        result = QuestionImportService().import_text(text)
+    except ValueError as error:
+        flash(str(error), "error")
+        return redirect(url_for("questions.bank"))
+    flash(f"Imported {result['imported']} question(s).", "success")
+    for skipped in result["skipped"]:
+        flash(f"Row {skipped['row']} skipped: {skipped['reason']}", "error")
+    return redirect(url_for("questions.bank"))

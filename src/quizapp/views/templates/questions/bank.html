@@ -25,6 +25,12 @@
   <button type="submit" class="button">Add tag</button>
 </form>
 
+<form method="post" action="{{ url_for('questions.import_questions') }}" enctype="multipart/form-data" class="filters">
+  <input type="file" name="file" accept=".csv" aria-label="CSV file">
+  <button type="submit" class="button">Import CSV</button>
+</form>
+<p><small>CSV columns: prompt, type (mcq or true_false), options (separated by |), answer, points.</small></p>
+
 {% if questions %}
 <div style="overflow-x:auto">
 <table class="table">
