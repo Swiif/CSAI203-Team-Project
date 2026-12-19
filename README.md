@@ -2,16 +2,16 @@
 
 CSAI 203 Introduction to Software Engineering, Fall 2026, Zewail City.
 
-A Flask web app where instructors build question banks and timed quizzes, students take quizzes and get auto-graded results, and admins manage accounts. The code follows **Model-View-Controller** and uses the Application Factory, Blueprint, Repository, Singleton and Strategy/Adapter patterns.
+A Flask web app where instructors build question banks and timed quizzes, students take quizzes and get auto-graded results, and admins manage accounts. The code follows **Model-View-Controller** and uses the Application Factory, Blueprint, Repository, Singleton and Adapter patterns.
 
 ## Team
 
 | Member | ID | Modules | Bonus branch(es) |
 | :--- | :--- | :--- | :--- |
-| Eyad Elsayed (lead) | 202500169 | App setup, authentication, admin, CI | `bonus/app-factory-blueprints`, `bonus/repository-auth-admin`, `bonus/ci-coverage-docker` |
-| Salma Youssef | 202507819 | Question bank, tagging, CSV import, results, gradebook | `bonus/salma-question-repository` |
+| Eyad Elsayed (lead) | 202500169 | App setup, authentication, admin, CI | `bonus/app-factory-blueprints`, `bonus/repository-auth-admin`, `bonus/ci-coverage-docker`, `bonus/eyad-coverage-gate` |
+| Salma Youssef | 202507819 | Question bank, tagging, CSV import, results, gradebook | `bonus/salma-question-repository`, `bonus/salma-results-repository` |
 | Ahmed Nafea | 202500650 | Quiz builder, scheduling, publishing, class summary | `bonus/ahmed-quiz-cloning`, `bonus/ahmed-quiz-repository` |
-| Nouran Osama | 202509875 | Quiz taking, submission, grading | `bonus/nouran-grading-strategy` |
+| Nouran Osama | 202509875 | Quiz taking, submission, grading | - |
 
 ## Project structure (MVC)
 
@@ -85,7 +85,6 @@ Every test builds its own app with `create_app("testing")` and a throw-away SQLi
 | Blueprints | `src/quizapp/controllers/<domain>/` |
 | Repository | `src/quizapp/models/repositories/` |
 | Singleton | `DatabaseManager` in `src/quizapp/models/database.py` |
-| Strategy | grading policies (Nouran's branch) |
 | Adapter | `CsvQuestionImportAdapter` in `src/quizapp/models/adapters/csv_question_adapter.py` |
 
 ## Documents
