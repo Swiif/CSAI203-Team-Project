@@ -524,3 +524,39 @@ def test_page_script_and_config_are_wired(sara, world):
     assert config["save_url"].endswith("/answers") and config["submit_url"].endswith("/submit")
     assert "js/take_quiz.js" in response.get_data(as_text=True)
     assert sara.get("/static/js/take_quiz.js").status_code == 200
+
+
+# ---- FR24: grading policy --------------------------------------------------
+def _policy(client, world, value):
+    return client.post(f"/quizzes/{world['quiz']['id']}/grading", data={"policy": value}, follow_redirects=True)
+
+
+def test_owner_turns_on_negative_marking_and_students_see_it(prof, sara, world):
+    assert b"Grading policy saved." in _policy(prof, world, "negative").data
+    assert b"Negative marking is on" in _start(sara, world["quiz"]).data
+
+
+def test_negative_marking_is_used_when_a_student_submits(app, prof, sara, world):
+    _policy(prof, world, "negative")
+    attempt_id = _start_and_get_id(app, sara, world)
+    q1, q2, q3 = world["quiz"]["qids"]
+    _submit(sara, attempt_id, {str(q1): "Rome", str(q2): "True", str(q3): "4"})
+    assert _attempt(app, world["quiz"], world["sara"])["score"] == 7.5  # 3 + 5 - 25% of 2
+
+
+def test_policy_cannot_change_after_a_submission(app, prof, sara, world):
+    attempt_id = _start_and_get_id(app, sara, world)
+    _submit(sara, attempt_id, _answers(world["quiz"]))
+    assert _policy(prof, world, "negative").status_code == 409
+
+
+def test_only_the_quiz_owner_or_an_admin_can_set_the_policy(app, sara, world, make_user):
+    make_user("other", role="instructor", password=PASSWORD)
+    other = app.test_client()
+    other.post("/login", data={"identifier": "other", "password": PASSWORD})
+    assert _policy(other, world, "negative").status_code == 403
+    assert _policy(sara, world, "negative").status_code == 403
+
+
+def test_unknown_policy_is_refused(prof, world):
+    assert _policy(prof, world, "double").status_code >= 400

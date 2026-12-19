@@ -9,6 +9,7 @@
 <p>
   <a href="{{ url_for('quizzes.list') }}">All quizzes</a> ·
   <a href="{{ url_for('access.passcode_settings', quiz_id=quiz.id) }}">Passcode</a> ·
+  <a href="{{ url_for('submissions.grading_policy', quiz_id=quiz.id) }}">Grading policy</a> ·
   <a href="{{ url_for('quizzes.summary', quiz_id=quiz.id) }}">Class summary</a>
 </p>
 
