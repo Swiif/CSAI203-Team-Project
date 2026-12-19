@@ -76,6 +76,10 @@ class QuestionRepository(BaseRepository):
 
     def create_tag(self, name: str) -> dict | None:
         """Return the new tag, or None if the name already exists."""
+        if self._fetch_one(
+                   "SELECT 1 FROM tags WHERE LOWER(TRIM(name)) = LOWER(?)", (name.strip(),)
+        ):
+                    return None
         try:
             tag_id = self._execute("INSERT INTO tags (name) VALUES (?)", (name,))
         except sqlite3.IntegrityError:
