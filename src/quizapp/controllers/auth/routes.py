@@ -102,7 +102,7 @@ def profile():
     return render_template("auth/profile.html")
 
 
-# ---- JSON API (used by the desktop client) ----------------------------------
+# ---- JSON API ---------------------------------------------------------------
 @bp.get("/api/health")
 def health():
     return jsonify({"status": "ok"})
