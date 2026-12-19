@@ -38,11 +38,11 @@
   <tbody>
   {% for q in questions %}
     <tr>
-      <td>{{ q.prompt }}</td>
-      <td>{{ 'Multiple choice' if q.q_type == 'mcq' else 'True / False' }}</td>
-      <td>{{ q.points }}</td>
-      <td>{% for t in q.tags %}<span class="badge">{{ t.name }}</span> {% endfor %}</td>
-      <td>
+      <td data-label="Question">{{ q.prompt }}</td>
+      <td data-label="Type">{{ 'Multiple choice' if q.q_type == 'mcq' else 'True / False' }}</td>
+      <td data-label="Points">{{ q.points }}</td>
+      <td data-label="Tags">{% for t in q.tags %}<span class="badge">{{ t.name }}</span> {% endfor %}</td>
+      <td data-label="Actions">
         <a href="{{ url_for('questions.edit_question', question_id=q.id) }}">Edit</a>
         <form method="post" action="{{ url_for('questions.delete_question', question_id=q.id) }}" class="inline"
               onsubmit="return confirm('Delete this question?');">

@@ -22,10 +22,10 @@
   <tbody>
   {% for q in result.questions %}
     <tr>
-      <td>{{ q.prompt }}</td>
-      <td>{{ q.your_answer }}</td>
-      <td>{{ q.correct_answer }}</td>
-      <td>{{ q.marks }} / {{ q.points }}</td>
+      <td data-label="Question">{{ q.prompt }}</td>
+      <td data-label="Your answer">{{ q.your_answer }}</td>
+      <td data-label="Correct answer">{{ q.correct_answer }}</td>
+      <td data-label="Marks">{{ q.marks }} / {{ q.points }}</td>
     </tr>
   {% endfor %}
   </tbody>

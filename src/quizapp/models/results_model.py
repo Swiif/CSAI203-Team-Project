@@ -1,26 +1,24 @@
+"""Result rules for the gradebook and the result page. All SQL is in ResultsRepository."""
 import json
 from datetime import datetime
 
-from quizapp.models.database import get_db
+from quizapp.models.repositories.results_repository import ResultsRepository
+
+
+def _repo() -> ResultsRepository:
+    return ResultsRepository()
+
+
+def _percentage(score: int, max_score: int) -> int:
+    return round(score * 100 / max_score) if max_score else 0
 
 
 def student_gradebook(student_id: int):
     """Submitted attempts of one student, newest first, with the percentage."""
-    rows = get_db().execute(
-        """
-        SELECT a.id AS attempt_id, q.title, a.submitted_at, a.score, a.max_score
-        FROM attempts a
-        JOIN quizzes q ON q.id = a.quiz_id
-        WHERE a.student_id = ? AND a.is_submitted = 1
-        ORDER BY a.submitted_at DESC
-        """,
-        (student_id,),
-    ).fetchall()
     result = []
-    for r in rows:
+    for r in _repo().submitted_attempts_of(student_id):
         score = r["score"] or 0
         max_score = r["max_score"] or 0
-        percentage = round(score * 100 / max_score) if max_score else 0
         result.append(
             {
                 "attempt_id": r["attempt_id"],
@@ -28,7 +26,7 @@ def student_gradebook(student_id: int):
                 "submitted_at": r["submitted_at"],
                 "score": score,
                 "max_score": max_score,
-                "percentage": percentage,
+                "percentage": _percentage(score, max_score),
             }
         )
     return result
@@ -52,23 +50,12 @@ def _load_json(text):
 
 def get_result(attempt_id: int, student_id: int):
     """One submitted attempt of this student, or None (FR16)."""
-    db = get_db()
-    r = db.execute(
-        """
-        SELECT a.id AS attempt_id, a.quiz_id, q.title, q.show_feedback,
-               a.started_at, a.submitted_at, a.is_late, a.score, a.max_score,
-               a.answers_json, a.marks_json
-        FROM attempts a
-        JOIN quizzes q ON q.id = a.quiz_id
-        WHERE a.id = ? AND a.student_id = ? AND a.is_submitted = 1
-        """,
-        (attempt_id, student_id),
-    ).fetchone()
+    repo = _repo()
+    r = repo.find_submitted_attempt(attempt_id, student_id)
     if r is None:
         return None
     score = r["score"] or 0
     max_score = r["max_score"] or 0
-    percentage = round(score * 100 / max_score) if max_score else 0
     time_taken = ""
     if r["started_at"] and r["submitted_at"]:
         secs = int(
@@ -84,17 +71,7 @@ def get_result(attempt_id: int, student_id: int):
     if show_feedback:
         answers = _load_json(r["answers_json"])
         marks = _load_json(r["marks_json"])
-        rows = db.execute(
-            """
-            SELECT qq.question_id, q.prompt, q.correct_answer, qq.points
-            FROM quiz_questions qq
-            JOIN questions q ON q.id = qq.question_id
-            WHERE qq.quiz_id = ?
-            ORDER BY qq.question_id
-            """,
-            (r["quiz_id"],),
-        ).fetchall()
-        for row in rows:
+        for row in repo.quiz_questions(r["quiz_id"]):
             key = str(row["question_id"])
             questions.append(
                 {
@@ -113,7 +90,7 @@ def get_result(attempt_id: int, student_id: int):
         "is_late": bool(r["is_late"]),
         "score": score,
         "max_score": max_score,
-        "percentage": percentage,
+        "percentage": _percentage(score, max_score),
         "time_taken": time_taken,
         "show_feedback": show_feedback,
         "questions": questions,
