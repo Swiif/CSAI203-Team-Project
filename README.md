@@ -9,8 +9,8 @@ A Flask web app where instructors build question banks and timed quizzes, studen
 | Member | ID | Modules | Bonus branch(es) |
 | :--- | :--- | :--- | :--- |
 | Eyad Elsayed (lead) | 202500169 | App setup, authentication, admin, CI | `bonus/app-factory-blueprints`, `bonus/repository-auth-admin`, `bonus/ci-coverage-docker` |
-| Salma Youssef | 202507819 | Question bank & tagging | `bonus/salma-question-repository` |
-| Ahmed Nafea | 202500650 | Quiz builder, scheduling, publishing | `bonus/ahmed-quiz-repository` |
+| Salma Youssef | 202507819 | Question bank, tagging, CSV import, results, gradebook | `bonus/salma-question-repository` |
+| Ahmed Nafea | 202500650 | Quiz builder, scheduling, publishing, class summary | `bonus/ahmed-quiz-cloning`, `bonus/ahmed-quiz-repository` |
 | Nouran Osama | 202509875 | Quiz taking, submission, grading | `bonus/nouran-grading-strategy` |
 
 ## Project structure (MVC)
@@ -26,15 +26,16 @@ src/
     │   ├── schema/*.sql        #   one schema file per module
     │   ├── entities/           #   domain objects (User, ...)
     │   ├── repositories/       #   Repository layer: SQL behind one class per table
+    │   ├── adapters/           #   CSV question import adapter
     │   └── services/           #   business rules (AuthService, UserAdminService, ...)
     ├── controllers/            # CONTROLLER: one Blueprint package per domain
-    │   ├── decorators.py       #   login_required / role_required
+    │   ├── decorators.py       #   login_required / role_required / passcode_required
     │   └── auth/  admin/  access/  questions/  quizzes/  submissions/  results/
     └── views/                  # VIEW: Jinja templates and static files
         ├── templates/
         └── static/
 tests/                          # pytest unit + app.test_client() integration tests
-deployment/                     # SQL scripts from earlier phases
+deployment/                     # sample data: seed_demo.py + sample_questions.json
 docs/                           # SRS, design and phase reports
 ```
 
@@ -50,12 +51,22 @@ Open http://127.0.0.1:5050. Demo accounts (development only): `admin`, `instruct
 
 Settings come from environment variables; see `.env.example`. `FLASK_CONFIG` picks the configuration (`development`, `testing`, `production`).
 
+The database is created on the first start from `src/quizapp/models/schema/*.sql`. To add sample data (15 tagged questions and one open quiz), run:
+
+```powershell
+.venv\Scripts\python deployment\seed_demo.py
+```
+
+Confirmation emails (FR20) are sent only when `MAIL_SERVER` and `MAIL_FROM` are set. Without them the app works normally and writes a log line instead. Quiz start and end times are in UTC.
+
 ## Run it with Docker
 
 ```powershell
 docker build -t quizapp .
-docker run -p 5050:5050 -e SECRET_KEY=change-me -e SEED_DEMO_DATA=true quizapp
+docker run --name quizapp -p 5050:5050 -e SECRET_KEY=change-me -e SEED_DEMO_DATA=true quizapp
 ```
+
+Sample data in the running container: `docker exec quizapp python deployment/seed_demo.py`
 
 ## Tests and coverage
 
@@ -75,7 +86,7 @@ Every test builds its own app with `create_app("testing")` and a throw-away SQLi
 | Repository | `src/quizapp/models/repositories/` |
 | Singleton | `DatabaseManager` in `src/quizapp/models/database.py` |
 | Strategy | grading policies (Nouran's branch) |
-| Adapter | CSV question import (Salma's branch) |
+| Adapter | `CsvQuestionImportAdapter` in `src/quizapp/models/adapters/csv_question_adapter.py` |
 
 ## Documents
 
