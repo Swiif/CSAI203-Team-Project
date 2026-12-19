@@ -9,11 +9,11 @@
   <tbody>
   {% for a in attempts %}
     <tr>
-      <td>{{ a.title }}</td>
-      <td>{{ a.submitted_at[:16].replace('T', ' ') if a.submitted_at else '' }}</td>
-      <td>{{ a.score }} / {{ a.max_score }}</td>
-      <td>{{ a.percentage }}%</td>
-      <td>
+      <td data-label="Quiz">{{ a.title }}</td>
+      <td data-label="Date">{{ a.submitted_at[:16].replace('T', ' ') if a.submitted_at else '' }}</td>
+      <td data-label="Score">{{ a.score }} / {{ a.max_score }}</td>
+      <td data-label="Percentage">{{ a.percentage }}%</td>
+      <td data-label="Result">
         {% if has_endpoint('results.view') %}
           <a href="{{ url_for('results.view', attempt_id=a.attempt_id) }}">View result</a>
         {% endif %}
