@@ -2,16 +2,16 @@
 
 CSAI 203 Introduction to Software Engineering, Fall 2026, Zewail City.
 
-A Flask web app where instructors build question banks and timed quizzes, students take quizzes and get auto-graded results, and admins manage accounts. The code follows **Model-View-Controller** and uses the Application Factory, Blueprint, Repository, Singleton and Adapter patterns.
+A Flask web app where instructors build question banks and timed quizzes, students take quizzes and get auto-graded results, and admins manage accounts. The code follows **Model-View-Controller** and uses the Application Factory, Blueprint, Repository, Singleton, Adapter and Strategy patterns.
 
 ## Team
 
 | Member | ID | Modules | Bonus branch(es) |
 | :--- | :--- | :--- | :--- |
-| Eyad Elsayed (lead) | 202500169 | App setup, authentication, admin, CI | `bonus/app-factory-blueprints`, `bonus/repository-auth-admin`, `bonus/ci-coverage-docker`, `bonus/eyad-coverage-gate` |
-| Salma Youssef | 202507819 | Question bank, tagging, CSV import, results, gradebook | `bonus/salma-question-repository`, `bonus/salma-results-repository` |
+| Eyad Elsayed (lead) | 202500169 | App setup, authentication, admin, CI | `bonus/app-factory-blueprints`, `bonus/repository-auth-admin`, `bonus/ci-coverage-docker`, `bonus/eyad-coverage-gate`, `bonus/eyad-question-export`, `bonus/submission-repository`, `bonus/eyad-coverage-summary` |
+| Salma Youssef | 202507819 | Question bank, tagging, CSV import, results, gradebook | `bonus/salma-question-repository`, `bonus/salma-results-repository`, `bonus/salma-csv-import-fix` |
 | Ahmed Nafea | 202500650 | Quiz builder, scheduling, publishing, class summary | `bonus/ahmed-quiz-cloning`, `bonus/ahmed-quiz-repository` |
-| Nouran Osama | 202509875 | Quiz taking, submission, grading | - |
+| Nouran Osama | 202509875 | Quiz taking, submission, grading, grading policies | `bonus/nouran-grading-strategy` |
 
 ## Project structure (MVC)
 
@@ -26,7 +26,8 @@ src/
     │   ├── schema/*.sql        #   one schema file per module
     │   ├── entities/           #   domain objects (User, ...)
     │   ├── repositories/       #   Repository layer: SQL behind one class per table
-    │   ├── adapters/           #   CSV question import adapter
+    │   ├── adapters/           #   CSV question import adapter and CSV exporter
+    │   ├── grading_strategies.py  # grading policies: standard and negative marking
     │   └── services/           #   business rules (AuthService, UserAdminService, ...)
     ├── controllers/            # CONTROLLER: one Blueprint package per domain
     │   ├── decorators.py       #   login_required / role_required / passcode_required
@@ -75,7 +76,7 @@ Sample data in the running container: `docker exec quizapp python deployment/see
 .venv\Scripts\python -m pytest --cov=quizapp.controllers --cov=quizapp.models.repositories --cov-report=term-missing
 ```
 
-Every test builds its own app with `create_app("testing")` and a throw-away SQLite file, so tests never touch the development database. GitHub Actions (`.github/workflows/ci.yml`) runs the tests with coverage and builds and smoke-tests the Docker image on every push and pull request.
+Every test builds its own app with `create_app("testing")` and a throw-away SQLite file, so tests never touch the development database. GitHub Actions (`.github/workflows/ci.yml`) runs the tests with coverage, shows the coverage table on the run page, and builds and smoke-tests the Docker image on every push and pull request.
 
 ## Design patterns (bonus)
 
@@ -86,6 +87,7 @@ Every test builds its own app with `create_app("testing")` and a throw-away SQLi
 | Repository | `src/quizapp/models/repositories/` |
 | Singleton | `DatabaseManager` in `src/quizapp/models/database.py` |
 | Adapter | `CsvQuestionImportAdapter` in `src/quizapp/models/adapters/csv_question_adapter.py` |
+| Strategy | `GradingStrategy`, `StandardGrading` and `NegativeMarking` in `src/quizapp/models/grading_strategies.py` |
 
 ## Documents
 

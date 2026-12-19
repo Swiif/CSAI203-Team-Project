@@ -1,4 +1,4 @@
-# Traceability Report - QuizApp Phase 5
+# Traceability Report - QuizApp Phase 5 and Bonus
 
 Code files are in `src/quizapp/`, page templates in `src/quizapp/views/templates/` and tests in `tests/`.
 
@@ -24,6 +24,12 @@ Code files are in `src/quizapp/`, page templates in `src/quizapp/views/templates
 | FR18 | Class summary | UC18 | Ahmed | 5 | Done | `models/quiz_model.py`, `quizzes/summary.html`; GET `/quizzes/<id>/summary`; `test_quiz_builder.py`: `test_summary_numbers`, `test_summary_search_by_student_name`; PR #18, #23 |
 | FR19 | CSV export | UC19 | Ahmed | 5 | Done | `controllers/quizzes/routes.py`, `quizzes/summary.html`; GET `/quizzes/<id>/export.csv`; `test_quiz_builder.py`: `test_csv_content_and_headers`, `test_csv_keeps_arabic_names_readable`; PR #18 |
 | FR20 | Email confirmation | UC20 | Nouran | 5 | Done | `models/mailer.py`; POST `/attempts/<id>/submit`; `test_submission_mailer.py`; `test_submissions_web.py`: `test_confirmation_email_is_sent_after_submission`; PR #20, #31 |
+| FR21 | User and role management | UC21 | Eyad | Bonus | Done | `controllers/admin/routes.py`, `models/services/user_admin_service.py`, `admin/users.html`; GET `/admin/users`, POST `/admin/users/<id>/role`, POST `/admin/users/<id>/active`, POST `/admin/users/<id>/unlock`; `test_admin_users.py`: `test_admin_changes_a_role`, `test_service_keeps_at_least_one_active_admin`; PR #10 |
+| FR22 | Bulk question import from CSV | UC22 | Salma | Bonus | Done | `models/services/question_import_service.py`, `models/adapters/csv_question_adapter.py`, `questions/bank.html`; POST `/questions/import`; `test_question_import_web.py`: `test_instructor_imports_valid_rows_and_sees_skipped_ones`; `test_csv_adapter_fix.py`: `test_old_mac_line_endings_are_read`; PR #17, #35 |
+| FR23 | Quiz cloning | UC23 | Ahmed | Bonus | Done | `models/quiz_model.py`, `models/repositories/quiz_repository.py`, `quizzes/list.html`; POST `/quizzes/<id>/duplicate`; `test_quiz_cloning.py`: `test_duplicate_copies_questions_and_points`, `test_duplicate_is_draft_with_no_schedule`; PR #24 |
+| FR24 | Configurable grading policy | UC24 | Nouran | Bonus | Done | `models/grading_strategies.py`, `models/grading.py`, `submissions/grading_policy.html`; GET/POST `/quizzes/<id>/grading`; `test_grading_strategy.py`: `test_negative_marking_scores_correctly`; `test_submissions_web.py`: `test_policy_cannot_change_after_a_submission`; PR #33 |
+| FR25 | Account lockout | UC25 | Eyad | Bonus | Done | `models/services/auth_service.py`, `auth/login.html`; POST `/login`; `test_account_lockout.py`: `test_fifth_failure_locks_the_account`, `test_account_opens_again_after_the_lock_time`; PR #10 |
+| FR26 | Question bank export to CSV | UC26 | Eyad | Bonus | Done | `models/adapters/csv_question_exporter.py`, `questions/bank.html`; GET `/questions/export.csv`; `test_question_export.py`: `test_exported_file_can_be_imported_again`, `test_export_follows_the_filter_of_the_page`; PR #34 |
 
 ## Deviations
 - Flask (Python) with Jinja2 pages instead of the earlier React and Express version.
