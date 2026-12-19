@@ -302,3 +302,5 @@ def export_rows(user: dict, quiz_id: int) -> list[list]:
             "Yes" if r["is_late"] else "No",
         ])
     return rows
+
+# Verified for quizzes/reports PR - Ahmed Nafe3
