@@ -19,21 +19,20 @@ A Flask web app where instructors build question banks and timed quizzes, studen
 src/
 ├── app.py                      # entry point: app = create_app(FLASK_CONFIG)
 ├── config.py                   # DevelopmentConfig / TestingConfig / ProductionConfig
-├── quizapp/
-│   ├── __init__.py             # Application Factory: create_app(config_name)
-│   ├── models/                 # MODEL: data and business rules
-│   │   ├── database.py         #   DatabaseManager (Singleton) + schema setup
-│   │   ├── schema/*.sql        #   one schema file per module
-│   │   ├── entities/           #   domain objects (User, ...)
-│   │   ├── repositories/       #   Repository layer: the only place with SQL
-│   │   └── services/           #   business rules (AuthService, UserAdminService, ...)
-│   ├── controllers/            # CONTROLLER: one Blueprint package per domain
-│   │   ├── decorators.py       #   login_required / role_required
-│   │   ├── auth/  admin/  questions/  quizzes/  submissions/
-│   └── views/                  # VIEW: Jinja templates and static files
-│       ├── templates/
-│       └── static/
-└── desktop_client/gui_app.py   # optional Tkinter client for the JSON API
+└── quizapp/
+    ├── __init__.py             # Application Factory: create_app(config_name)
+    ├── models/                 # MODEL: data and business rules
+    │   ├── database.py         #   DatabaseManager (Singleton) + schema setup
+    │   ├── schema/*.sql        #   one schema file per module
+    │   ├── entities/           #   domain objects (User, ...)
+    │   ├── repositories/       #   Repository layer: SQL behind one class per table
+    │   └── services/           #   business rules (AuthService, UserAdminService, ...)
+    ├── controllers/            # CONTROLLER: one Blueprint package per domain
+    │   ├── decorators.py       #   login_required / role_required
+    │   └── auth/  admin/  access/  questions/  quizzes/  submissions/  results/
+    └── views/                  # VIEW: Jinja templates and static files
+        ├── templates/
+        └── static/
 tests/                          # pytest unit + app.test_client() integration tests
 deployment/                     # SQL scripts from earlier phases
 docs/                           # SRS, design and phase reports

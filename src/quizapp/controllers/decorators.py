@@ -2,7 +2,7 @@
 
 load_current_user() runs before each request and puts the signed-in user on
 flask.g.user (a dict with id, username, role, full_name, email) or None.
-A user is signed in by the web session cookie or, for the desktop/API client,
+A user is signed in by the web session cookie or, for an API client,
 by an 'Authorization: Bearer <token>' header.
 
 Use on routes:

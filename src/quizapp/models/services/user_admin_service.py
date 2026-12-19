@@ -32,7 +32,7 @@ class UserAdminService:
             raise ValidationError("At least one active admin must remain.")
         self.users.set_active(user.id, active)
         if not active:
-            self.users.set_token(user.id, None)  # ends any desktop/API session
+            self.users.set_token(user.id, None)  # ends any API session
         return self._get(user.id)
 
     def unlock(self, user_id: int) -> User:
