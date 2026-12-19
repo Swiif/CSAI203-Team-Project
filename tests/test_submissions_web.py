@@ -1,7 +1,6 @@
 """FR9, FR11-FR15, FR20 and NFR4 tested through the real Flask routes.
 
 Fixtures expected from conftest.py: app, client, make_user, login, find_user.
-Teammate-specific details are isolated in the helpers marked ADAPT.
 """
 import json
 import logging
@@ -10,11 +9,10 @@ from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock
 
 import pytest
-from flask import Blueprint
-from werkzeug.security import generate_password_hash
 
 from quizapp.models import mailer
 from quizapp.models.database import get_db
+from quizapp.models.services.quiz_access_service import QuizAccessService
 
 PASSWORD = "Passw0rd!"
 CORRECT = {"Capital of France?": "Paris", "The sky is blue.": "True", "2 + 2 = ?": "4"}
@@ -36,15 +34,16 @@ def _execute(app, sql, params=()):
         db.commit()
 
 
-def _set_passcode(app, quiz_id):
-    """ADAPT: how Eyad/Ahmed store a quiz passcode (agreed column assumed: quizzes.passcode_hash)."""
-    _execute(app, "UPDATE quizzes SET passcode_hash = ? WHERE id = ?", (generate_password_hash("secret"), quiz_id))
+def _set_passcode(app, quiz_id, admin_id):
+    """Set a quiz passcode using the real QuizAccessService and a real admin user."""
+    with app.app_context():
+        QuizAccessService().set_passcode(quiz_id, "secret", admin_id)
 
 
 def _unlock_passcode(client, quiz_id):
-    """ADAPT: how Eyad's gate remembers a correct passcode (session flag assumed)."""
-    with client.session_transaction() as session:
-        session[f"passcode_ok_{quiz_id}"] = True
+    """Unlock a passcode-protected quiz through the real /enter route."""
+    response = client.post(f"/quizzes/{quiz_id}/enter", data={"passcode": "secret"})
+    assert response.status_code in (200, 302)
 
 
 def seed_quiz(app, instructor_id, *, start=-1, end=2, duration=30, published=1):
@@ -60,14 +59,16 @@ def seed_quiz(app, instructor_id, *, start=-1, end=2, duration=30, published=1):
         ).lastrowid
         rows = [
             ("Capital of France?", "mcq", json.dumps(["Paris", "Rome", "Madrid"]), "Paris", 2),
-            ("The sky is blue.", "true_false", None, "True", 3),
+            ("The sky is blue.", "true_false", "[]", "True", 3),
             ("2 + 2 = ?", "mcq", json.dumps(["3", "4", "5"]), "4", 5),
         ]
         qids = []
+        created_at = _iso(0)
         for prompt, q_type, options, correct, points in rows:
             qid = db.execute(
-                "INSERT INTO questions (prompt, q_type, options_json, correct_answer, points) VALUES (?,?,?,?,?)",
-                (prompt, q_type, options, correct, points),
+                """INSERT INTO questions (prompt, q_type, options_json, correct_answer, points, created_at)
+                   VALUES (?,?,?,?,?,?)""",
+                (prompt, q_type, options, correct, points, created_at),
             ).lastrowid
             db.execute("INSERT INTO quiz_questions (quiz_id, question_id, points) VALUES (?,?,?)",
                        (quiz_id, qid, points))
@@ -78,44 +79,37 @@ def seed_quiz(app, instructor_id, *, start=-1, end=2, duration=30, published=1):
 
 @pytest.fixture
 def world(app, make_user, find_user):
-    make_user("prof", role="instructor", full_name="Prof Smith")
-    make_user("admin1", role="admin")
-    make_user("sara", role="student", full_name="Sara Ali", email="sara@test.local")
-    make_user("omar", role="student", full_name="Omar Zed", email="omar@test.local")
-    quiz = seed_quiz(app, find_user("prof")["id"])
-    return {"quiz": quiz, "sara": find_user("sara")["id"], "omar": find_user("omar")["id"]}
+    make_user("prof", role="instructor", full_name="Prof Smith", password=PASSWORD)
+    make_user("admin1", role="admin", password=PASSWORD)
+    make_user("sara", role="student", full_name="Sara Ali", email="sara@test.local", password=PASSWORD)
+    make_user("omar", role="student", full_name="Omar Zed", email="omar@test.local", password=PASSWORD)
+    quiz = seed_quiz(app, find_user("prof").id)
+    return {
+        "quiz": quiz,
+        "sara": find_user("sara").id,
+        "omar": find_user("omar").id,
+        "admin": find_user("admin1").id,
+    }
 
 
 @pytest.fixture
-def results_page(app):
-    """Stands in for the results.view page owned by a teammate (must be registered before any request)."""
-    blueprint = Blueprint("results", __name__)
-
-    @blueprint.get("/results/<int:attempt_id>")
-    def view(attempt_id):
-        return f"results {attempt_id}"
-
-    app.register_blueprint(blueprint)
-
-
-@pytest.fixture
-def sara(app, login, world):
+def sara(app, world):
     client = app.test_client()
-    login(client, "sara", PASSWORD)
+    client.post("/login", data={"identifier": "sara", "password": PASSWORD})
     return client
 
 
 @pytest.fixture
-def omar(app, login, world):
+def omar(app, world):
     client = app.test_client()
-    login(client, "omar", PASSWORD)
+    client.post("/login", data={"identifier": "omar", "password": PASSWORD})
     return client
 
 
 @pytest.fixture
-def prof(app, login, world):
+def prof(app, world):
     client = app.test_client()
-    login(client, "prof", PASSWORD)
+    client.post("/login", data={"identifier": "prof", "password": PASSWORD})
     return client
 
 
@@ -165,13 +159,13 @@ def test_my_quizzes_shows_resume_for_started_quiz(sara, world):
 
 
 def test_my_quizzes_hides_closed_and_unpublished_quizzes(app, sara, world, find_user):
-    seed_quiz(app, find_user("prof")["id"], start=-5, end=-3)
-    seed_quiz(app, find_user("prof")["id"], published=0)
+    seed_quiz(app, find_user("prof").id, start=-5, end=-3)
+    seed_quiz(app, find_user("prof").id, published=0)
     html = sara.get("/my-quizzes").get_data(as_text=True)
     assert html.count("/take") == 1  # only the original open quiz
 
 
-def test_my_quizzes_shows_score_late_badge_and_results_link(app, results_page, sara, world):
+def test_my_quizzes_shows_score_late_badge_and_results_link(app, sara, world):
     attempt_id = _start_and_get_id(app, sara, world)
     _age_attempt(app, attempt_id, 3)
     _submit(sara, attempt_id, _answers(world["quiz"]))
@@ -205,12 +199,12 @@ def test_take_page_remaining_time_comes_from_the_server(app, sara, world):
 
 
 def test_remaining_time_is_capped_by_quiz_end_time(app, sara, world, find_user):
-    quiz = seed_quiz(app, find_user("prof")["id"], end=0.1, duration=120)
+    quiz = seed_quiz(app, find_user("prof").id, end=0.1, duration=120)
     assert _config(_start(sara, quiz))["remaining_seconds"] <= 360
 
 
 def test_cannot_start_before_start_time(app, sara, find_user, world):
-    quiz = seed_quiz(app, find_user("prof")["id"], start=2, end=4)
+    quiz = seed_quiz(app, find_user("prof").id, start=2, end=4)
     response = _start(sara, quiz)
     assert response.status_code == 302
     assert "opens at" in sara.get("/my-quizzes").get_data(as_text=True)
@@ -218,14 +212,14 @@ def test_cannot_start_before_start_time(app, sara, find_user, world):
 
 
 def test_cannot_start_after_end_time(app, sara, find_user, world):
-    quiz = seed_quiz(app, find_user("prof")["id"], start=-5, end=-1)
+    quiz = seed_quiz(app, find_user("prof").id, start=-5, end=-1)
     assert _start(sara, quiz).status_code == 302
     assert "closed" in sara.get("/my-quizzes").get_data(as_text=True)
     assert _attempt(app, quiz, world["sara"]) is None
 
 
 def test_unpublished_missing_and_instructor_cases(app, sara, prof, find_user, world):
-    hidden = seed_quiz(app, find_user("prof")["id"], published=0)
+    hidden = seed_quiz(app, find_user("prof").id, published=0)
     assert _start(sara, hidden).status_code == 302
     assert sara.get("/quizzes/9999/take").status_code == 404
     assert _start(prof, world["quiz"]).status_code == 403
@@ -234,14 +228,14 @@ def test_unpublished_missing_and_instructor_cases(app, sara, prof, find_user, wo
 
 # ----------------------------------------------------------------------------- FR9
 def test_passcode_gate_blocks_take_quiz_without_passcode(app, sara, world):
-    _set_passcode(app, world["quiz"]["id"])
+    _set_passcode(app, world["quiz"]["id"], world["admin"])
     response = _start(sara, world["quiz"])
     assert response.status_code in (302, 403)
     assert _attempt(app, world["quiz"], world["sara"]) is None
 
 
 def test_passcode_gate_lets_the_student_in_after_unlocking(app, sara, world):
-    _set_passcode(app, world["quiz"]["id"])
+    _set_passcode(app, world["quiz"]["id"], world["admin"])
     _unlock_passcode(sara, world["quiz"]["id"])
     assert _start(sara, world["quiz"]).status_code == 200
 
@@ -253,13 +247,7 @@ def test_take_page_has_review_screen_with_confirm_and_return(sara, world):
     assert "Answered 0 of 3" in html
 
 
-def test_submit_redirects_to_my_quizzes_without_results_page(app, sara, world):
-    attempt_id = _start_and_get_id(app, sara, world)
-    body = _submit(sara, attempt_id, _answers(world["quiz"])).get_json()
-    assert body["ok"] is True and body["redirect"].endswith("/my-quizzes")
-
-
-def test_submit_redirects_to_results_page_when_it_exists(app, results_page, sara, world):
+def test_submit_redirects_to_results_page_when_it_exists(app, sara, world):
     attempt_id = _start_and_get_id(app, sara, world)
     assert _submit(sara, attempt_id, _answers(world["quiz"])).get_json()["redirect"] == f"/results/{attempt_id}"
 
@@ -363,10 +351,10 @@ def test_valid_mark_adjustment_updates_marks_and_total(app, sara, prof, world):
     assert "New total: 4.5" in prof.get(f"/attempts/{attempt_id}/grade").get_data(as_text=True)
 
 
-def test_admin_can_adjust_marks_too(app, sara, world, login):
+def test_admin_can_adjust_marks_too(app, sara, world):
     attempt_id = _submitted_attempt_id(app, sara, world)
     admin = app.test_client()
-    login(admin, "admin1", PASSWORD)
+    admin.post("/login", data={"identifier": "admin1", "password": PASSWORD})
     assert _grade(admin, attempt_id, {world["quiz"]["qids"][0]: "2"}).status_code == 302
     assert _attempt(app, world["quiz"], world["sara"])["score"] == 2
 
@@ -536,5 +524,3 @@ def test_page_script_and_config_are_wired(sara, world):
     assert config["save_url"].endswith("/answers") and config["submit_url"].endswith("/submit")
     assert "js/take_quiz.js" in response.get_data(as_text=True)
     assert sara.get("/static/js/take_quiz.js").status_code == 200
-
-
