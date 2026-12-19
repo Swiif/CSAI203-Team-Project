@@ -1,0 +1,17 @@
+[
+  {"prompt": "In MVC, which component displays data to the user?", "type": "mcq", "options": ["View", "Model", "Controller", "Router"], "answer": "View", "points": 1, "tags": ["MVC", "Easy"]},
+  {"prompt": "In MVC, the Controller handles user input and updates the Model.", "type": "true_false", "options": ["True", "False"], "answer": "True", "points": 1, "tags": ["MVC", "Easy"]},
+  {"prompt": "Which SQL command removes rows that match a condition?", "type": "mcq", "options": ["DELETE", "SELECT", "UPDATE", "INSERT"], "answer": "DELETE", "points": 1, "tags": ["Databases", "SQL", "Easy"]},
+  {"prompt": "What does a PRIMARY KEY guarantee?", "type": "mcq", "options": ["Unique, non-null values for each row", "Faster INSERT statements", "Encrypted columns", "Automatic backups"], "answer": "Unique, non-null values for each row", "points": 2, "tags": ["Databases", "Easy"]},
+  {"prompt": "A foreign key can reference a primary key in another table.", "type": "true_false", "options": ["True", "False"], "answer": "True", "points": 1, "tags": ["Databases", "Medium"]},
+  {"prompt": "Which HTTP status code means a resource was not found?", "type": "mcq", "options": ["404", "200", "403", "500"], "answer": "404", "points": 1, "tags": ["Software Engineering", "Easy"]},
+  {"prompt": "Which HTTP method is normally used to create a new resource in a REST API?", "type": "mcq", "options": ["GET", "POST", "PUT", "DELETE"], "answer": "POST", "points": 1, "tags": ["Software Engineering", "Easy"]},
+  {"prompt": "Passwords should be stored as plain text so they can be recovered.", "type": "true_false", "options": ["True", "False"], "answer": "False", "points": 1, "tags": ["Security", "Easy"]},
+  {"prompt": "Which algorithm is commonly used to hash passwords?", "type": "mcq", "options": ["bcrypt", "Base64", "CSV", "JSON"], "answer": "bcrypt", "points": 2, "tags": ["Security", "Medium"]},
+  {"prompt": "Which Git command creates a new branch and switches to it?", "type": "mcq", "options": ["git checkout -b", "git commit -m", "git push", "git merge"], "answer": "git checkout -b", "points": 1, "tags": ["Git", "Easy"]},
+  {"prompt": "Using git push --force is recommended on shared branches.", "type": "true_false", "options": ["True", "False"], "answer": "False", "points": 1, "tags": ["Git", "Medium"]},
+  {"prompt": "What does the JOIN clause do in SQL?", "type": "mcq", "options": ["Combines rows from two or more tables", "Deletes duplicate rows", "Creates a new database", "Sorts the result"], "answer": "Combines rows from two or more tables", "points": 2, "tags": ["Databases", "SQL", "Medium"]},
+  {"prompt": "Which diagram shows how users interact with a system?", "type": "mcq", "options": ["Use case diagram", "Gantt chart", "Pie chart", "Bar chart"], "answer": "Use case diagram", "points": 2, "tags": ["Software Engineering", "Medium"]},
+  {"prompt": "In the Waterfall model, each phase is completed before the next one starts.", "type": "true_false", "options": ["True", "False"], "answer": "True", "points": 1, "tags": ["Software Engineering", "Easy"]},
+  {"prompt": "Which principle says a class should have only one reason to change?", "type": "mcq", "options": ["Single Responsibility Principle", "Open/Closed Principle", "Liskov Substitution Principle", "Dependency Inversion Principle"], "answer": "Single Responsibility Principle", "points": 2, "tags": ["Software Engineering", "Hard"]}
+]
