@@ -59,6 +59,8 @@ def validate_question(prompt, q_type, options, correct_answer, points):
         return "Points must be a whole number."
     if points <= 0:
         return "Points must be greater than 0."
+    if points > 1000:
+        return "Points cannot be more than 1000."
     if q_type == "mcq":
         clean = [o.strip() for o in options if o and o.strip()]
         if len(clean) < 2:

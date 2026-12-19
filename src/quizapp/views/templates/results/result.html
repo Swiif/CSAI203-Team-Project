@@ -11,5 +11,29 @@
     <p><span class="badge">Late</span></p>
   {% endif %}
 </div>
+
+{% if result.show_feedback %}
+<h2>Your answers</h2>
+<div style="overflow-x:auto">
+<table class="table">
+  <thead>
+    <tr><th>Question</th><th>Your answer</th><th>Correct answer</th><th>Marks</th></tr>
+  </thead>
+  <tbody>
+  {% for q in result.questions %}
+    <tr>
+      <td>{{ q.prompt }}</td>
+      <td>{{ q.your_answer }}</td>
+      <td>{{ q.correct_answer }}</td>
+      <td>{{ q.marks }} / {{ q.points }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p>The instructor has chosen not to show the answers for this quiz.</p>
+{% endif %}
+
 <p><a href="{{ url_for('results.gradebook') }}">Back to gradebook</a></p>
 {% endblock %}
